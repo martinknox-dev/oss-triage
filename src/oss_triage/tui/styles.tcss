@@ -1,1 +1,102 @@
-/* Base styles for oss-triage Textual TUI */
+/* High-contrast auditorium styles for oss-triage Textual TUI */
+
+Screen {
+    background: #0f172a;
+    color: #f8fafc;
+}
+
+HeaderBar {
+    dock: top;
+    height: 3;
+    background: #1e293b;
+    color: #f8fafc;
+    padding: 0 1;
+    border-bottom: solid #334155;
+}
+
+#main-container {
+    height: 1fr;
+    width: 100%;
+}
+
+AgentPane {
+    dock: left;
+    width: 34;
+    height: 1fr;
+    background: #0f172a;
+    border-right: solid #334155;
+    padding: 1;
+}
+
+TabbedContent {
+    height: 1fr;
+}
+
+VerdictView {
+    height: 1fr;
+    padding: 1 2;
+    overflow-y: auto;
+}
+
+.prompt-card {
+    border: solid #38bdf8;
+    background: #1e293b;
+    padding: 1 2;
+    margin: 2 4;
+}
+
+.auth-card {
+    border: solid #ef4444;
+    background: #1e293b;
+    padding: 1 2;
+    margin: 2 4;
+}
+
+.hero-banner {
+    padding: 1 2;
+    margin-bottom: 1;
+    text-align: center;
+    text-style: bold;
+}
+
+.verdict-stop {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.verdict-caution {
+    background: #d97706;
+    color: #ffffff;
+}
+
+.verdict-go {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+DiffView {
+    height: 1fr;
+    padding: 1 2;
+    overflow-y: auto;
+}
+
+TraceView {
+    height: 1fr;
+    padding: 1 2;
+    overflow-y: auto;
+}
+
+CommandBar {
+    dock: bottom;
+    height: 3;
+    background: #1e293b;
+    border-top: solid #334155;
+    padding: 0 1;
+}
+
+Input {
+    border: solid #475569;
+    background: #0f172a;
+    color: #f8fafc;
+    margin-top: 1;
+}
