@@ -1,0 +1,1 @@
+"""Agent progress pane widget."""

@@ -1,0 +1,1 @@
+"""Verdict summary view widget."""

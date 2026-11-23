@@ -1,0 +1,1 @@
+"""Trace log view widget."""
