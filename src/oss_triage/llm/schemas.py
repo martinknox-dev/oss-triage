@@ -16,6 +16,7 @@ class RepoContext(BaseModel):
     repo_path: str  # e.g., "videolan/vlc"
     branch: str
     issue_number: int | None = None
+    user_intent: str | None = None  # Planned task or feature description
     touched_files: list[str] = Field(default_factory=list)
     git_diff: str = ""
     recent_file_commits: list[str] = Field(default_factory=list)

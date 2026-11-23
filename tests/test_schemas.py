@@ -66,6 +66,19 @@ def test_triage_report_from_mock_fixture():
     assert any(e.kind == "pr_mr" for e in all_evidence)
 
 
+def test_repo_context_user_intent():
+    ctx = RepoContext(
+        forge="github",
+        host="github.com",
+        repo_path="owner/repo",
+        branch="main",
+        user_intent="Add LRCLIB lyrics provider support",
+    )
+    assert ctx.user_intent == "Add LRCLIB lyrics provider support"
+    assert ctx.touched_files == []
+    assert ctx.issue_number is None
+
+
 def test_agent_event_schema():
     event = AgentEvent(
         agent="dupe_agent",

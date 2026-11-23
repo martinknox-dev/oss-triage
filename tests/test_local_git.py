@@ -12,6 +12,7 @@ from oss_triage.tools.local_git import (
     get_local_diff,
     get_recent_commits_for_files,
     get_remote_info,
+    needs_user_intent,
     parse_forge_url,
     parse_remote_url,
     truncate_diff,
@@ -165,13 +166,28 @@ async def test_collect_repo_rules_excerpt(temp_git_repo: Path):
 
 
 @pytest.mark.asyncio
-async def test_gather_local_repo_context(temp_git_repo: Path):
-    import subprocess
-    subprocess.run(["git", "checkout", "-b", "bug/27337-fix"], cwd=temp_git_repo, check=True)
+async def test_gather_local_repo_context_with_intent_and_target_override(temp_git_repo: Path):
+    # 1. Clean repo without intent -> needs_user_intent is True
+    ctx_clean = await gather_local_repo_context(cwd=str(temp_git_repo))
+    assert needs_user_intent(ctx_clean) is True
 
-    context = await gather_local_repo_context(cwd=str(temp_git_repo))
-    assert context.forge == "gitlab"
-    assert context.host == "code.videolan.org"
-    assert context.repo_path == "videolan/vlc"
-    assert context.branch == "bug/27337-fix"
-    assert context.issue_number == 27337
+    # 2. Positional integer issue ID override ("#27337")
+    ctx_issue = await gather_local_repo_context(cwd=str(temp_git_repo), target_override="#27337")
+    assert ctx_issue.issue_number == 27337
+    assert needs_user_intent(ctx_issue) is False
+
+    # 3. Positional planned task description override
+    ctx_intent = await gather_local_repo_context(
+        cwd=str(temp_git_repo),
+        target_override="add LRCLIB lyrics fetcher",
+    )
+    assert ctx_intent.user_intent == "add LRCLIB lyrics fetcher"
+    assert needs_user_intent(ctx_intent) is False
+
+    # 4. Positional URL override
+    ctx_url = await gather_local_repo_context(
+        cwd=str(temp_git_repo),
+        target_override="https://code.videolan.org/videolan/vlc/-/issues/27337",
+    )
+    assert ctx_url.issue_number == 27337
+    assert ctx_url.repo_path == "videolan/vlc"

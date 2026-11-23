@@ -22,47 +22,34 @@ async def _run_git_cmd(args: list[str], cwd: str | None = None) -> tuple[int, st
         stderr=asyncio.subprocess.PIPE,
     )
     stdout, stderr = await proc.communicate()
-    return proc.returncode or 0, stdout.decode("utf-8", errors="replace").strip(), stderr.decode("utf-8", errors="replace").strip()
+    return (
+        proc.returncode or 0,
+        stdout.decode("utf-8", errors="replace").strip(),
+        stderr.decode("utf-8", errors="replace").strip(),
+    )
 
 
 def parse_remote_url(remote_url: str) -> tuple[ForgeType, str, str]:
-    """Parse git remote URL (SSH or HTTPS) into (forge, host, repo_path).
-
-    Examples:
-        git@github.com:owner/repo.git -> ('github', 'github.com', 'owner/repo')
-        https://code.videolan.org/videolan/vlc.git -> ('gitlab', 'code.videolan.org', 'videolan/vlc')
-    """
+    """Parse git remote URL (SSH or HTTPS) into (forge, host, repo_path)."""
     clean_url = remote_url.strip()
     if clean_url.endswith(".git"):
         clean_url = clean_url[:-4]
 
-    # Handle SSH format: git@host:path or ssh://git@host/path
     ssh_match = re.match(r"^(?:ssh://)?git@([^/:]+)[:/](.+)$", clean_url)
     if ssh_match:
         host, repo_path = ssh_match.group(1), ssh_match.group(2).lstrip("/")
     else:
-        # Handle HTTPS / HTTP format
         parsed = urlparse(clean_url)
         host = parsed.netloc or ""
         repo_path = parsed.path.lstrip("/")
 
-    # Normalize host
     host = host.lower()
     forge: ForgeType = "github" if host == "github.com" else "gitlab"
-
     return forge, host, repo_path
 
 
 def extract_issue_from_branch(branch: str) -> int | None:
-    """Extract integer issue number from branch name.
-
-    Examples:
-        fix/issue-142 -> 142
-        bug/27337-tooltip-clamp -> 27337
-        142-fix-crash -> 142
-        gh-99 -> 99
-        feat/gh-1234-improve-perf -> 1234
-    """
+    """Extract integer issue number from branch name."""
     patterns = [
         r"(?:issue|bug|gh|fix|mr|pr)[-_/](\d+)",
         r"^(\d+)[-_]",
@@ -76,20 +63,12 @@ def extract_issue_from_branch(branch: str) -> int | None:
 
 
 def parse_forge_url(url: str) -> tuple[ForgeType, str, str, int | None, str | None]:
-    """Parse manual URL override (/check <url>) into (forge, host, repo_path, number, kind).
-
-    Examples:
-        https://github.com/psf/requests/issues/5000 -> ('github', 'github.com', 'psf/requests', 5000, 'issue')
-        https://github.com/psf/requests/pull/5001 -> ('github', 'github.com', 'psf/requests', 5001, 'pr_mr')
-        https://code.videolan.org/videolan/vlc/-/issues/27337 -> ('gitlab', 'code.videolan.org', 'videolan/vlc', 27337, 'issue')
-        https://code.videolan.org/videolan/vlc/-/merge_requests/10656 -> ('gitlab', 'code.videolan.org', 'videolan/vlc', 10656, 'pr_mr')
-    """
+    """Parse manual URL override (/check <url>) into (forge, host, repo_path, number, kind)."""
     parsed = urlparse(url.strip())
     host = parsed.netloc.lower()
     path = parsed.path.strip("/")
     forge: ForgeType = "github" if host == "github.com" else "gitlab"
 
-    # GitLab format: <repo_path>/-/issues/<iid> or <repo_path>/-/merge_requests/<iid>
     if "/-/" in path:
         repo_part, item_part = path.split("/-/", 1)
         if item_part.startswith("issues/"):
@@ -99,7 +78,6 @@ def parse_forge_url(url: str) -> tuple[ForgeType, str, str, int | None, str | No
             num = int(item_part.split("/")[1])
             return forge, host, repo_part, num, "pr_mr"
 
-    # GitHub format: <owner>/<repo>/issues/<num> or <owner>/<repo>/pull/<num>
     parts = path.split("/")
     if len(parts) >= 4:
         repo_path = f"{parts[0]}/{parts[1]}"
@@ -116,7 +94,6 @@ def truncate_diff(diff_text: str, max_chars: int = 25000) -> str:
     if len(diff_text) <= max_chars:
         return diff_text
 
-    # Take slice up to max_chars and find last newline
     sliced = diff_text[:max_chars]
     last_newline = sliced.rfind("\n")
     if last_newline != -1:
@@ -146,12 +123,9 @@ async def get_current_branch(cwd: str | None = None) -> str:
 
 async def get_local_diff(cwd: str | None = None, max_diff_chars: int = 25000) -> tuple[str, list[str]]:
     """Collect staged and unstaged diffs plus deduplicated touched files."""
-    # Staged diff
     _, cached_diff, _ = await _run_git_cmd(["diff", "--cached"], cwd=cwd)
-    # Unstaged diff
     _, unstaged_diff, _ = await _run_git_cmd(["diff"], cwd=cwd)
 
-    # Touched files
     _, cached_names, _ = await _run_git_cmd(["diff", "--cached", "--name-only"], cwd=cwd)
     _, unstaged_names, _ = await _run_git_cmd(["diff", "--name-only"], cwd=cwd)
 
@@ -216,8 +190,17 @@ async def collect_repo_rules_excerpt(cwd: str | None = None) -> str:
     return "\n".join(excerpts)
 
 
-async def gather_local_repo_context(cwd: str | None = None) -> RepoContext:
-    """Assemble complete RepoContext from local repository state."""
+def needs_user_intent(ctx: RepoContext) -> bool:
+    """Return True only when repository is clean with no issue ID or planned intent."""
+    return not ctx.touched_files and ctx.issue_number is None and not ctx.user_intent
+
+
+async def gather_local_repo_context(
+    cwd: str | None = None,
+    user_intent: str | None = None,
+    target_override: str | None = None,
+) -> RepoContext:
+    """Assemble complete RepoContext from local repository state and overrides."""
     forge, host, repo_path = await get_remote_info(cwd=cwd)
     branch = await get_current_branch(cwd=cwd)
     issue_number = extract_issue_from_branch(branch)
@@ -225,12 +208,28 @@ async def gather_local_repo_context(cwd: str | None = None) -> RepoContext:
     recent_commits = await get_recent_commits_for_files(touched_files, count=5, cwd=cwd)
     rules_excerpt = await collect_repo_rules_excerpt(cwd=cwd)
 
-    # Check for available auth token
-    has_auth_token = False
-    if forge == "github":
-        has_auth_token = bool(settings.github_token or os.getenv("GITHUB_TOKEN"))
-    else:
-        has_auth_token = bool(settings.gitlab_token or os.getenv("GITLAB_TOKEN"))
+    resolved_intent = user_intent
+
+    # Handle target_override (can be URL, #issue_num, or planned intent text)
+    if target_override:
+        t_clean = target_override.strip()
+        if t_clean.startswith("http://") or t_clean.startswith("https://"):
+            t_forge, t_host, t_repo, t_num, _ = parse_forge_url(t_clean)
+            forge = t_forge
+            host = t_host
+            repo_path = t_repo
+            if t_num:
+                issue_number = t_num
+        elif t_clean.lstrip("#").isdigit():
+            issue_number = int(t_clean.lstrip("#"))
+        else:
+            resolved_intent = t_clean
+
+    has_auth_token = bool(
+        (os.getenv("GITHUB_TOKEN") or settings.github_token)
+        if forge == "github"
+        else (os.getenv("GITLAB_TOKEN") or settings.gitlab_token)
+    )
 
     return RepoContext(
         forge=forge,
@@ -238,6 +237,7 @@ async def gather_local_repo_context(cwd: str | None = None) -> RepoContext:
         repo_path=repo_path,
         branch=branch,
         issue_number=issue_number,
+        user_intent=resolved_intent,
         touched_files=touched_files,
         git_diff=git_diff,
         recent_file_commits=recent_commits,

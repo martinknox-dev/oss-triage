@@ -14,6 +14,18 @@ from oss_triage.config import settings
 from oss_triage.llm.schemas import FileCollision, ForgeType
 
 
+class ForgeAuthRequiredError(Exception):
+    """Raised strictly when an API call fails with 401, 403, or unauthenticated 429."""
+
+    def __init__(self, host: str, forge: ForgeType, status_code: int) -> None:
+        self.host = host
+        self.forge = forge
+        self.status_code = status_code
+        super().__init__(
+            f"Authentication required for {host} ({forge}): HTTP {status_code}"
+        )
+
+
 async def _run_subprocess(cmd: list[str]) -> tuple[int, str, str]:
     """Execute a local CLI tool asynchronously."""
     try:
@@ -64,12 +76,12 @@ class ForgeClient:
         host: str,
         runtime_token: str | None = None,
     ) -> str | None:
-        """Resolve authentication token in priority order:
+        """Resolve token silently in priority order:
 
-        1. Explicit runtime PAT override
+        1. Explicit runtime PAT override (entered after auth error)
         2. Client-level default token
-        3. Environment variable (GITHUB_TOKEN / GITLAB_TOKEN)
-        4. Local CLI token via gh or glab
+        3. Local CLI token via gh or glab (CLI First!)
+        4. Environment variable (GITHUB_TOKEN / GITLAB_TOKEN)
         5. Unauthenticated fallback (None)
         """
         if runtime_token:
@@ -78,23 +90,21 @@ class ForgeClient:
         if self.token:
             return self.token.strip()
 
-        # Check environment variables
+        # Try local CLI first (zero-friction)
         if forge == "github":
-            env_token = os.getenv("GITHUB_TOKEN") or settings.github_token
-            if env_token:
-                return env_token.strip()
-            # Try GitHub CLI
             code, out, _ = await _run_subprocess(["gh", "auth", "token"])
             if code == 0 and out.strip():
                 return out.strip()
-        else:
-            env_token = os.getenv("GITLAB_TOKEN") or settings.gitlab_token
+            env_token = os.getenv("GITHUB_TOKEN") or settings.github_token
             if env_token:
                 return env_token.strip()
-            # Try GitLab CLI
+        else:
             code, out, _ = await _run_subprocess(["glab", "config", "get", "token", "--host", host])
             if code == 0 and out.strip():
                 return out.strip()
+            env_token = os.getenv("GITLAB_TOKEN") or settings.gitlab_token
+            if env_token:
+                return env_token.strip()
 
         return None
 
@@ -117,6 +127,11 @@ class ForgeClient:
             timeout=15.0,
         )
 
+    def _check_auth_response(self, res: httpx.Response, host: str, forge: ForgeType, token: str | None) -> None:
+        """Raise ForgeAuthRequiredError strictly if response indicates auth failure."""
+        if res.status_code in (401, 403) or (res.status_code == 429 and not token):
+            raise ForgeAuthRequiredError(host=host, forge=forge, status_code=res.status_code)
+
     async def find_file_collisions(
         self,
         forge: ForgeType,
@@ -134,7 +149,6 @@ class ForgeClient:
 
         async with self._get_http_client(forge, token) as client:
             if forge == "github":
-                # GitHub REST API
                 base_url = (
                     "https://api.github.com"
                     if host == "github.com"
@@ -142,6 +156,7 @@ class ForgeClient:
                 )
                 prs_url = f"{base_url}/repos/{repo_path}/pulls?state=open&sort=updated&direction=desc&per_page=15"
                 res = await client.get(prs_url)
+                self._check_auth_response(res, host, forge, token)
                 if res.status_code != 200:
                     return []
                 prs = res.json()
@@ -151,6 +166,7 @@ class ForgeClient:
                         continue
                     files_url = f"{base_url}/repos/{repo_path}/pulls/{pr_num}/files"
                     f_res = await client.get(files_url)
+                    self._check_auth_response(f_res, host, forge, token)
                     if f_res.status_code != 200:
                         continue
                     files_data = f_res.json()
@@ -167,11 +183,11 @@ class ForgeClient:
                             )
                         )
             else:
-                # GitLab REST API v4: URL-encode repo_path and use project-scoped iid
                 encoded_path = urllib.parse.quote(repo_path, safe="")
                 base_url = f"https://{host}/api/v4/projects/{encoded_path}"
                 mrs_url = f"{base_url}/merge_requests?state=opened&order_by=updated_at&sort=desc&per_page=15"
                 res = await client.get(mrs_url)
+                self._check_auth_response(res, host, forge, token)
                 if res.status_code != 200:
                     return []
                 mrs = res.json()
@@ -181,6 +197,7 @@ class ForgeClient:
                         continue
                     diffs_url = f"{base_url}/merge_requests/{mr_iid}/diffs"
                     d_res = await client.get(diffs_url)
+                    self._check_auth_response(d_res, host, forge, token)
                     if d_res.status_code != 200:
                         continue
                     diffs_data = d_res.json()
@@ -221,9 +238,11 @@ class ForgeClient:
                     else f"https://{host}/api/v3"
                 )
                 issue_res = await client.get(f"{base_url}/repos/{repo_path}/issues/{issue_number}")
+                self._check_auth_response(issue_res, host, forge, token)
                 issue_data = issue_res.json() if issue_res.status_code == 200 else {}
 
                 comments_res = await client.get(f"{base_url}/repos/{repo_path}/issues/{issue_number}/comments")
+                self._check_auth_response(comments_res, host, forge, token)
                 raw_comments = comments_res.json() if comments_res.status_code == 200 else []
 
                 assignees = [
@@ -260,9 +279,11 @@ class ForgeClient:
                 base_url = f"https://{host}/api/v4/projects/{encoded_path}"
 
                 issue_res = await client.get(f"{base_url}/issues/{issue_number}")
+                self._check_auth_response(issue_res, host, forge, token)
                 issue_data = issue_res.json() if issue_res.status_code == 200 else {}
 
                 notes_res = await client.get(f"{base_url}/issues/{issue_number}/notes?sort=asc")
+                self._check_auth_response(notes_res, host, forge, token)
                 raw_notes = notes_res.json() if notes_res.status_code == 200 else []
 
                 assignees = [
@@ -271,7 +292,6 @@ class ForgeClient:
 
                 normalized_comments = []
                 for n in raw_notes:
-                    # Filter out system notes if needed, but preserve user comments
                     normalized_comments.append(
                         {
                             "id": n.get("id"),
@@ -318,6 +338,7 @@ class ForgeClient:
                 res = await client.get(
                     f"{base_url}/repos/{repo_path}/issues?state=all&sort=updated&direction=desc&per_page=30"
                 )
+                self._check_auth_response(res, host, forge, token)
                 if res.status_code == 200:
                     items = res.json()
                     for item in items:
@@ -339,6 +360,7 @@ class ForgeClient:
                 res = await client.get(
                     f"{base_url}/issues?order_by=updated_at&sort=desc&per_page=30"
                 )
+                self._check_auth_response(res, host, forge, token)
                 if res.status_code == 200:
                     items = res.json()
                     for item in items:
