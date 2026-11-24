@@ -413,9 +413,108 @@ export async function inspectForge(
   return inspectGitHub(remote.owner, remote.repo, targetId, localChangedFiles)
 }
 
-export function formatForgeReport(report: ForgeTriageReport): string {
+export type TriageVerdict = "GO" | "CAUTION" | "STOP"
+
+export interface TriageDecision {
+  readonly verdict: TriageVerdict
+  readonly reasons: readonly string[]
+  readonly claimStatus: "ACTIVE CLAIM" | "STALE CLAIM" | "UNCLAIMED"
+  readonly duplicateStatus: "NOVEL" | "DUPLICATE"
+  readonly collisionStatus: "NONE" | "COLLISION"
+}
+
+export function evaluateTriage(report: ForgeTriageReport, now: Date = new Date()): TriageDecision {
+  const reasons: string[] = []
+  let verdict: TriageVerdict = "GO"
+  let claimStatus: "ACTIVE CLAIM" | "STALE CLAIM" | "UNCLAIMED" = "UNCLAIMED"
+  let collisionStatus: "NONE" | "COLLISION" = "NONE"
+  const duplicateStatus: "NOVEL" | "DUPLICATE" = "NOVEL"
+
+  // 1. File collision check (hard STOP)
+  if (report.collisions.length > 0) {
+    verdict = "STOP"
+    collisionStatus = "COLLISION"
+    reasons.push(
+      `File-path collision detected with open PR/MR #${report.collisions[0].prNumber} touching: ${report.collisions[0].overlappingFiles.join(", ")}`,
+    )
+  }
+
+  // 2. Target issue state check
+  if (report.targetIssue) {
+    const state = report.targetIssue.state.toLowerCase()
+    if (state === "closed" || state === "merged" || state === "resolved") {
+      verdict = "STOP"
+      reasons.push(`Target issue #${report.targetIssue.number} is already ${state.toUpperCase()}`)
+    }
+
+    // Formal assignees
+    if (report.targetIssue.assignees.length > 0) {
+      verdict = "STOP"
+      claimStatus = "ACTIVE CLAIM"
+      reasons.push(
+        `Target issue #${report.targetIssue.number} is assigned to @${report.targetIssue.assignees.join(", ")}`,
+      )
+    }
+  }
+
+  // 3. Informal claim / dibs recency check
+  if (report.targetComments.length > 0) {
+    const claimKeywords = [
+      "working on this",
+      "take this",
+      "taking a look",
+      "dibs",
+      "pick this up",
+      "draft pr",
+      "assigned to me",
+    ]
+    for (const comment of report.targetComments) {
+      const lower = comment.body.toLowerCase()
+      const isClaim = claimKeywords.some((kw) => lower.includes(kw))
+      if (isClaim) {
+        const commentDate = new Date(comment.createdAt)
+        const ageDays = (now.getTime() - commentDate.getTime()) / (1000 * 60 * 60 * 24)
+        if (ageDays < 14) {
+          verdict = "STOP"
+          claimStatus = "ACTIVE CLAIM"
+          reasons.push(
+            `Active claim by @${comment.author} on ${comment.createdAt.slice(0, 10)} (${Math.round(ageDays)} days ago): "${comment.body.slice(0, 80)}"`,
+          )
+          break
+        } else if (ageDays >= 21) {
+          if (verdict !== "STOP") {
+            verdict = "CAUTION"
+          }
+          claimStatus = "STALE CLAIM"
+          reasons.push(
+            `Stale claim by @${comment.author} on ${comment.createdAt.slice(0, 10)} (${Math.round(ageDays)} days ago) with no linked PR`,
+          )
+        }
+      }
+    }
+  }
+
+  if (reasons.length === 0) {
+    reasons.push("Target issue is unassigned, unclaimed, and has zero file collisions with open PRs/MRs.")
+  }
+
+  return {
+    verdict,
+    reasons,
+    claimStatus,
+    duplicateStatus,
+    collisionStatus,
+  }
+}
+
+export function formatForgeReport(report: ForgeTriageReport, now?: Date): string {
+  const decision = evaluateTriage(report, now)
   const parts: string[] = [
-    `## Remote Forge Pre-Flight Triage (${report.forge.toUpperCase()}: ${report.owner}/${report.repo} on ${report.host})`,
+    `## 🚦 Pre-Flight Triage Verdict: [${decision.verdict}]`,
+    `- **Verdict Rationale**: ${decision.reasons.join("; ")}`,
+    `- **Claim Status**: [${decision.claimStatus}]`,
+    `- **Collision Status**: [${decision.collisionStatus}]`,
+    `\n## Remote Forge Pre-Flight Triage (${report.forge.toUpperCase()}: ${report.owner}/${report.repo} on ${report.host})`,
   ]
 
   if (report.targetIssue) {

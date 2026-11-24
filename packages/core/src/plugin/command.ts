@@ -27,6 +27,38 @@ export const Plugin = define({
     loaded.prompts = yield* mcp.prompts()
     yield* ctx.command.transform((editor) => {
       editor.add({
+        name: "triage",
+        description: "run pre-flight triage audit on current repo and target issue",
+        execute: (input) =>
+          ctx.session
+            .prompt({
+              ...input.prompt,
+              sessionID: input.sessionID,
+              text: append(
+                "Analyze this repository for pre-flight triage. Immediately call git_inspect to gather the local repo snapshot, followed by forge_inspect to check prior art and file collisions. Evaluate contributor claims and audit local changes, then render your evidence-backed [GO], [CAUTION], or [STOP] verdict.",
+                input.prompt.text,
+              ),
+              delivery: input.delivery,
+            })
+            .pipe(Effect.asVoid),
+      })
+      editor.add({
+        name: "check",
+        description: "run pre-flight triage check on an issue, PR/MR URL, or local repo",
+        execute: (input) =>
+          ctx.session
+            .prompt({
+              ...input.prompt,
+              sessionID: input.sessionID,
+              text: append(
+                "Run pre-flight triage check. Immediately invoke git_inspect and forge_inspect to evaluate the target issue/PR, inspect claim recency, detect file collisions, and output the [GO] / [CAUTION] / [STOP] verdict.",
+                input.prompt.text,
+              ),
+              delivery: input.delivery,
+            })
+            .pipe(Effect.asVoid),
+      })
+      editor.add({
         name: "init",
         description: "guided AGENTS.md setup",
         execute: (input) =>

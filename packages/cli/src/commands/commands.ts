@@ -424,7 +424,8 @@ const Root = Spec.make(
       },
     }),
     Spec.make("run", {
-      description: "Run OSS Triage with a message",
+      description: "Run OSS Triage with a message or run pre-flight triage check",
+      aliases: ["check", "triage"],
       globalFlags: ServerFlags,
       params: {
         message: Argument.String("message").pipe(
