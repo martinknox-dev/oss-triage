@@ -3,8 +3,8 @@ import {
   resolveGitHubToken,
   resolveGitLabToken,
   formatForgeReport,
-  ForgeTriageReport,
-  FileCollision,
+  type ForgeTriageReport,
+  type FileCollision,
 } from "../src/tool/forge-collector"
 
 describe("Remote Forge Collector & Collision Engine", () => {

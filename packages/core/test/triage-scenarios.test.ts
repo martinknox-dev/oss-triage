@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { evaluateTriage, formatForgeReport, ForgeTriageReport } from "../src/tool/forge-collector"
+import { evaluateTriage, formatForgeReport, type ForgeTriageReport } from "../src/tool/forge-collector"
 
 describe("Triage Verdict Scenarios Contract", () => {
   const referenceNow = new Date("2026-11-24T12:00:00Z")
