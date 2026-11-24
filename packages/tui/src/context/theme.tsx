@@ -112,7 +112,7 @@ type ThemeContextValue = {
 const [store, setStore] = createStore<State>({
   mode: "dark",
   lock: undefined,
-  active: "opencode",
+  active: "triage",
   ready: false,
 })
 const [themeSources, setThemeSources] = createSignal(allThemes())
