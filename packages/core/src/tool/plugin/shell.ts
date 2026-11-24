@@ -24,6 +24,7 @@ import { ShellPermissions } from "../../shell/permissions.js"
 import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
 import { toolFailure } from "../runtime.js"
+import { collectLocalRepo, formatSnapshot } from "../local-git.js"
 
 export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
@@ -764,13 +765,36 @@ export const Plugin = {
         editor.add({
           name: "git_inspect",
           options: { codemode: false },
-          description: "Execute a read-only git inspection query (status, diff, log, branch, remote, rev-parse, show).",
+          description:
+            "Execute a read-only git inspection query (status, diff, log, branch, remote, rev-parse, show). When called without a subcommand or with null, runs comprehensive automatic pre-flight repo collection.",
           input: GitInspectInput,
           output: StructuredOutput,
           execute: (input, context) => {
-            const sub = input.subcommand ?? "status"
+            const cwd = input.workdir ?? workingDirectory.absolute
+            if (!input.subcommand) {
+              return Effect.promise(() => collectLocalRepo(cwd)).pipe(
+                Effect.map((snapshot) => {
+                  const formatted = formatSnapshot(snapshot)
+                  return {
+                    output: {
+                      exitCode: 0,
+                      wallTimeSeconds: 0.1,
+                      output: formatted,
+                    },
+                    content: [{ type: "text" as const, text: formatted }],
+                    metadata: {
+                      status: "completed" as const,
+                      branch: snapshot.branch,
+                      issueId: snapshot.issueId,
+                      forgeType: snapshot.remote?.forgeType,
+                    },
+                  }
+                }),
+                Effect.mapError(toolFailure("Unable to collect local repository context")),
+              )
+            }
             const extra = (input.args ?? []).map((arg) => (arg.includes(" ") ? `"${arg}"` : arg)).join(" ")
-            const command = `git ${sub}${extra ? " " + extra : ""}`.trim()
+            const command = `git ${input.subcommand}${extra ? " " + extra : ""}`.trim()
             return runExecution({ command, workdir: input.workdir ?? undefined }, context)
           },
         })
