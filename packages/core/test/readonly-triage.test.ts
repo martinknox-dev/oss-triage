@@ -2,6 +2,9 @@ import { describe, expect, test } from "bun:test"
 import { validateReadOnlyCommand } from "../src/tool/plugin/shell"
 import { PluginInternal } from "../src/plugin/internal"
 import { CodeModeBun } from "../src/codemode/bun"
+import { SessionSystemPrompt } from "../src/session/system-prompt"
+import { ConfigDiscovery } from "../src/config/discovery"
+import { Path } from "@opencode/util/global"
 
 describe("Strict Read-Only Enforcement", () => {
   describe("validateReadOnlyCommand allowlist", () => {
@@ -102,6 +105,31 @@ describe("Strict Read-Only Enforcement", () => {
       const bunGlobal = CodeModeBun.extension.globals?.Bun as any
       expect(bunGlobal).toBeDefined()
       expect(() => bunGlobal.write("test.txt", "content")).toThrow(/Bun\.write is strictly disabled/)
+    })
+  })
+
+  describe("OSS Triage Rebrand & System Prompt Verification", () => {
+    test("SessionSystemPrompt correctly renders read-only guidance without branding leaks", () => {
+      const rendered = SessionSystemPrompt.make(["read", "git_inspect", "forge_inspect", "shell"])
+      expect(rendered).toContain("OSS Triage")
+      expect(rendered).toContain("git_inspect")
+      expect(rendered).toContain("forge_inspect")
+      expect(rendered).not.toContain("${OSS_TRIAGE_TOOL_GUIDANCE}")
+      expect(rendered).not.toContain("${OPENCODE_TOOL_GUIDANCE}")
+      expect(rendered).not.toContain("Use the write tool")
+      expect(rendered).not.toContain("Use the edit tool")
+    })
+
+    test("Config discovery specifies oss-triage.json as primary config and system dir", () => {
+      expect(ConfigDiscovery.names[0]).toBe("oss-triage.json")
+      expect(ConfigDiscovery.names[1]).toBe("oss-triage.jsonc")
+      expect(ConfigDiscovery.systemDirectory("linux")).toContain("oss-triage")
+      expect(ConfigDiscovery.systemDirectory("darwin")).toContain("oss-triage")
+      expect(ConfigDiscovery.systemDirectory("win32")).toContain("oss-triage")
+    })
+
+    test("Global path uses oss-triage application namespace", () => {
+      expect(Path.config).toContain("oss-triage")
     })
   })
 })

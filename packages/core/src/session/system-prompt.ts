@@ -14,15 +14,17 @@ export function render(prompt: string, tools: string[]) {
       "- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
     )
   }
-  if (tools.includes("write")) {
+  if (tools.includes("git_inspect")) {
     instructions.push(
-      "- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.",
+      "- Use the git_inspect tool for read-only git queries: git status, git diff, git log, git branch, git remote, git rev-parse, and git show.",
     )
   }
-  if (tools.includes("edit")) {
+  if (tools.includes("forge_inspect")) {
     instructions.push(
-      "- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.",
+      "- Use the forge_inspect tool for read-only forge queries via gh or glab: issue view/list, pr view/list, mr view/list, and api -X GET.",
     )
   }
-  return prompt.replace("${OPENCODE_TOOL_GUIDANCE}", instructions.join("\n"))
+  return prompt
+    .replace("${OSS_TRIAGE_TOOL_GUIDANCE}", instructions.join("\n"))
+    .replace("${OPENCODE_TOOL_GUIDANCE}", instructions.join("\n"))
 }
