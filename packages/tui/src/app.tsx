@@ -496,7 +496,6 @@ function App() {
   const app = useTuiApp()
   const startup = useTuiStartup()
   const config = useConfig()
-  const devtools = () => false
   const route = useRoute()
   const dimensions = useTerminalDimensions()
   const renderer = useRenderer()

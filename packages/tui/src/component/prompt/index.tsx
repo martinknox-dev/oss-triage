@@ -1555,7 +1555,6 @@ export function Prompt(props: PromptProps) {
       const failed = error && locationKey(error.location) === locationKey(location)
       if (loading && !failed) return previous
 
-      const agent = local.agent.current()
       const model = local.model.parsed()
       return {
         agentLabel: undefined,

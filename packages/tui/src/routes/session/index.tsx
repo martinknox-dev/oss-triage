@@ -2019,7 +2019,6 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
   const ctx = use()
   const config = useConfig()
   const data = useData()
-  const local = useLocal()
   const theme = useTheme()
   const model = createMemo(
     () =>
