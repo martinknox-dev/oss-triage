@@ -25,6 +25,7 @@ import { ShellSelect } from "../../shell/select.js"
 import { ShellResult } from "../../shell/result.js"
 import { toolFailure } from "../runtime.js"
 import { collectLocalRepo, formatSnapshot } from "../local-git.js"
+import { inspectForge, formatForgeReport } from "../forge-collector.js"
 
 export const name = "shell"
 export const DEFAULT_TIMEOUT_MS = 2 * 60 * 1_000
@@ -802,14 +803,38 @@ export const Plugin = {
         editor.add({
           name: "forge_inspect",
           options: { codemode: false },
-          description: "Query GitHub (gh) or GitLab (glab) using read-only queries (issue view/list, pr/mr view/list, api -X GET).",
+          description:
+            "Query GitHub (gh) or GitLab (glab) using read-only queries (issue view/list, pr/mr view/list, api -X GET). When called without entity or arguments, automatically triages the remote forge and checks file collisions.",
           input: ForgeInspectInput,
           output: StructuredOutput,
           execute: (input, context) => {
+            const cwd = input.workdir ?? workingDirectory.absolute
+            if (!input.entity) {
+              return Effect.promise(async () => {
+                const snapshot = await collectLocalRepo(cwd)
+                const targetNum = input.target ? parseInt(input.target, 10) : snapshot.issueId
+                const targetId = typeof targetNum === "number" && !isNaN(targetNum) ? targetNum : undefined
+                const report = await inspectForge(snapshot.remote, targetId, snapshot.changedFiles)
+                return formatForgeReport(report)
+              }).pipe(
+                Effect.map((formatted) => ({
+                  output: {
+                    exitCode: 0,
+                    wallTimeSeconds: 0.2,
+                    output: formatted,
+                  },
+                  content: [{ type: "text" as const, text: formatted }],
+                  metadata: {
+                    status: "completed" as const,
+                  },
+                })),
+                Effect.mapError(toolFailure("Unable to triage forge repository")),
+              )
+            }
             const isGitlab = input.forge === "glab" || input.forge === "gitlab"
             const bin = isGitlab ? "glab" : "gh"
             const parts: string[] = [bin]
-            const entity = input.entity ?? "issue"
+            const entity = input.entity
             if (entity === "api") {
               parts.push("api", "-X", "GET")
               if (input.target) parts.push(input.target)
