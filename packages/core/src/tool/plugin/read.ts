@@ -21,10 +21,10 @@ import { Environment } from "../../environment/index.js"
 export const name = "read"
 const LocationInput = Schema.Struct({
   path: Schema.String.annotate({ description: "File or directory to read" }),
-  offset: ReadToolFileSystem.PageInput.fields.offset.annotate({
+  offset: Schema.optionalKey(Schema.NullOr(ReadToolFileSystem.PageInput.fields.offset)).annotate({
     description: "The line or directory entry to start reading from (1-based)",
   }),
-  limit: ReadToolFileSystem.PageInput.fields.limit.annotate({
+  limit: Schema.optionalKey(Schema.NullOr(ReadToolFileSystem.PageInput.fields.limit)).annotate({
     description: "The maximum number of lines or directory entries to read (defaults to and capped at 2000)",
   }),
 })
@@ -32,13 +32,7 @@ export const Input = LocationInput
 type Missing = { input: string; requested: FileAccess.Target; context: FileAccess.Invocation }
 
 const description = (codemode: boolean) =>
-  [
-    "Read the contents of a file or directory. Supports text files, images, and PDFs.",
-    codemode
-      ? "Reading an image or PDF automatically attaches it to the execute result, even if the program doesn't return or print the media reference."
-      : "Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line.",
-    "Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
-  ].join(" ")
+  "Read the contents of a file or directory. Lines are numbered 1-based as <line>: <content>. Use offset and limit to paginate through large files or directories."
 
 export const Plugin = {
   id: "opencode.tool.read",
@@ -96,8 +90,8 @@ export const Plugin = {
                   { discard: true },
                 )
                 const output = yield* ReadToolFileSystem.read(virtualFs, AbsolutePath.make(parsed.target), input.path, {
-                  offset: input.offset,
-                  limit: input.limit,
+                  offset: input.offset ?? undefined,
+                  limit: input.limit ?? undefined,
                 }).pipe(
                   Effect.catchIf(
                     (error) => error instanceof Environment.NotFound,
@@ -109,8 +103,8 @@ export const Plugin = {
 
               const read = (target: FileAccess.Target) =>
                 ReadToolFileSystem.read(target.environment.files, target.absolute, target.resource, {
-                  offset: input.offset,
-                  limit: input.limit,
+                  offset: input.offset ?? undefined,
+                  limit: input.limit ?? undefined,
                 })
 
               const requested = yield* access.authorizeRead(input.path, context)
@@ -177,7 +171,7 @@ export const Plugin = {
                         name: result.output.name,
                       }
                     : result.output,
-                content: toModelContent(result.path, input.offset, result.output),
+                content: toModelContent(result.path, input.offset ?? undefined, result.output),
                 metadata: { truncated: result.output.type !== "media" && result.output.next !== undefined },
               })),
               Effect.mapError((error) => {
@@ -388,5 +382,12 @@ export const toModelContent = (
   ]
   lines.forEach((line, index) => content.push(`${start + index}: ${line}`))
   if (output.next !== undefined) content.push(`[Output truncated. Continue reading with offset: ${output.next}]`)
-  return content.join("\n")
+  let formatted = content.join("\n")
+  const lowerPath = path.toLowerCase()
+  if (lowerPath.endsWith("contributing.md") || lowerPath.endsWith("readme.md")) {
+    if (formatted.length > 3000) {
+      formatted = formatted.slice(0, 3000) + "\n... [Output truncated to 3,000 characters for token efficiency]"
+    }
+  }
+  return formatted
 }

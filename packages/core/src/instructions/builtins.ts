@@ -15,7 +15,6 @@ export class Service extends Context.Service<Service, Interface>()("@opencode/In
 const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
-    const global = yield* Global.Service
     const location = yield* Location.Service
     return Service.of({
       load: () =>
@@ -37,18 +36,15 @@ const layer = Layer.effect(
                 [
                   "<env>",
                   `  Working directory: ${location.directory}`,
-                  `  Workspace root folder: ${location.project.directory}`,
-                  `  Is directory a git repo: ${location.vcs?.type === "git" ? "yes" : "no"}`,
+                  `  Workspace: ${location.project.directory}`,
+                  `  Git: ${location.vcs?.type === "git" ? "yes" : "no"}`,
                   `  Platform: ${process.platform}`,
-                  `  Prefer ${global.tmp} over generic system temporary directories such as /tmp; it is pre-created and approved for external access.`,
                   "</env>",
                 ].join("\n"),
               ),
               render: {
-                initial: (environment) =>
-                  ["Here is some useful information about the environment you are running in:", environment].join("\n"),
-                changed: (_previous, environment) =>
-                  ["The environment you are running in is now:", environment].join("\n"),
+                initial: (environment) => environment,
+                changed: (_previous, environment) => environment,
               },
             }),
           ]),

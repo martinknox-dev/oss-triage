@@ -186,26 +186,25 @@ const OS =
 const description = (shell?: string, codeMode = false) =>
   [
     "Execute a read-only shell inspection command and return its output.",
-    "OSS Triage strictly enforces read-only operations. Only read-only git subcommands (status, diff, log, branch, remote, rev-parse, show) and read-only forge queries (gh/glab issue/pr/mr view/list and api -X GET) are permitted.",
-    "Pipes, output redirects, mutating git commands, build scripts, package managers, and destructive filesystem tools are forbidden.",
+    "Only read-only git subcommands (status, diff, log, branch, remote, rev-parse, show) and read-only forge queries (gh/glab issue/pr/mr view/list and api -X GET) are permitted.",
     ...(shell ? [`Commands run on ${OS} using ${shell}.`] : []),
   ].join(" ")
 
 const timeoutInput = (foreground: number) =>
-  Schema.optionalKey(NonNegativeInt).annotate({
+  Schema.optionalKey(Schema.NullOr(NonNegativeInt)).annotate({
     description: `Optional timeout in milliseconds (default ${foreground}). When it expires, a foreground command moves to the background and a background command is stopped.`,
   })
 
 export const Input = Schema.Struct({
   command: Schema.String.annotate({ description: "Shell command string to execute" }),
-  workdir: Schema.optionalKey(Schema.String).annotate({
+  workdir: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
     description:
-      "Working directory to execute the command in. Defaults to the current working directory. When possible, avoid changing directories in the command and set the working directory here instead.",
+      "Working directory to execute the command in. Defaults to the current working directory.",
   }),
   timeout: timeoutInput(DEFAULT_TIMEOUT_MS),
-  background: Schema.optionalKey(Schema.Boolean).annotate({
+  background: Schema.optionalKey(Schema.NullOr(Schema.Boolean)).annotate({
     description:
-      "Run the command in the background and return immediately (useful for dev servers and long-running builds). You do not need to use '&' at the end of the command when using this parameter. You will be notified when it completes. DO NOT poll for completion.",
+      "Run the command in the background and return immediately. You will be notified when it completes.",
   }),
 })
 
@@ -215,32 +214,37 @@ const CodeModeInput = Schema.Struct({
 })
 
 export const GitInspectInput = Schema.Struct({
-  subcommand: Schema.Literals(["status", "diff", "log", "branch", "remote", "rev-parse", "show"]).annotate({
-    description: "Read-only git subcommand to execute (status, diff, log, branch, remote, rev-parse, show)",
+  subcommand: Schema.optionalKey(
+    Schema.NullOr(Schema.Literals(["status", "diff", "log", "branch", "remote", "rev-parse", "show"]))
+  ).annotate({
+    description: "Read-only git subcommand to execute (status, diff, log, branch, remote, rev-parse, show). Defaults to 'status'.",
   }),
-  args: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+  args: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))).annotate({
     description: "Optional list of arguments and flags for the git subcommand (e.g. ['--name-only', 'HEAD~1'])",
   }),
-  workdir: Schema.optionalKey(Schema.String).annotate({
-    description: "Optional working directory relative to project root",
+  workdir: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
+    description: "Optional working directory relative to project root. Defaults to current working directory.",
   }),
 })
 
 export const ForgeInspectInput = Schema.Struct({
-  forge: Schema.optionalKey(Schema.Literals(["gh", "glab", "github", "gitlab"])).annotate({
+  forge: Schema.optionalKey(Schema.NullOr(Schema.Literals(["gh", "glab", "github", "gitlab"]))).annotate({
     description: "Forge CLI tool to query ('gh' for GitHub, 'glab' for GitLab). Defaults to 'gh'.",
   }),
-  entity: Schema.Literals(["issue", "pr", "mr", "api"]).annotate({
-    description: "Forge entity to inspect ('issue', 'pr'/'mr', or 'api')",
+  entity: Schema.optionalKey(Schema.NullOr(Schema.Literals(["issue", "pr", "mr", "api"]))).annotate({
+    description: "Forge entity to inspect ('issue', 'pr'/'mr', or 'api'). Defaults to 'issue'.",
   }),
-  action: Schema.optionalKey(Schema.Literals(["view", "list", "get"])).annotate({
+  action: Schema.optionalKey(Schema.NullOr(Schema.Literals(["view", "list", "get"]))).annotate({
     description: "Read-only query action ('view' or 'list' for issues/PRs/MRs; for api, defaults to GET)",
   }),
-  target: Schema.optionalKey(Schema.String).annotate({
+  target: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
     description: "Target issue or PR/MR number or endpoint (e.g., '123' or 'repos/owner/repo/pulls')",
   }),
-  args: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+  args: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))).annotate({
     description: "Optional additional read-only flags (e.g. ['--state', 'open', '--limit', '10', '--json', 'title,number'])",
+  }),
+  workdir: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
+    description: "Optional working directory relative to project root. Defaults to current working directory.",
   }),
 })
 
@@ -579,7 +583,7 @@ export const Plugin = {
         const shellName = ShellSelect.name(runSync(compatibleShell))
 
         const runExecution = (
-          input: { command: string; workdir?: string; timeout?: number; background?: boolean },
+          input: { command: string; workdir?: string | null; timeout?: number | null; background?: boolean | null },
           context: Tool.Context,
         ) => {
           const check = validateReadOnlyCommand(input.command)
@@ -721,7 +725,20 @@ export const Plugin = {
                 "gen_ai.tool.call.id": context.id,
                 ...(background ? { "opencode.shell.background": true } : {}),
               }),
-              Effect.map((output) => toolResult(output, finalTimeout)),
+              Effect.map((output) => {
+                const res = toolResult(output, finalTimeout)
+                if (res.output && typeof res.output.output === "string") {
+                  if (input.command.includes("diff") && res.output.output.length > 4000) {
+                    res.output.output = res.output.output.slice(0, 4000) + "\n... [diff truncated to 4,000 characters]"
+                  } else if (
+                    (input.command.startsWith("gh") || input.command.startsWith("glab")) &&
+                    res.output.output.length > 4000
+                  ) {
+                    res.output.output = res.output.output.slice(0, 4000) + "\n... [forge output truncated to 4,000 characters]"
+                  }
+                }
+                return res
+              }),
               Effect.mapError(toolFailure(`Unable to execute command: ${input.command}`)),
             )
         }
@@ -751,9 +768,10 @@ export const Plugin = {
           input: GitInspectInput,
           output: StructuredOutput,
           execute: (input, context) => {
+            const sub = input.subcommand ?? "status"
             const extra = (input.args ?? []).map((arg) => (arg.includes(" ") ? `"${arg}"` : arg)).join(" ")
-            const command = `git ${input.subcommand}${extra ? " " + extra : ""}`.trim()
-            return runExecution({ command, workdir: input.workdir }, context)
+            const command = `git ${sub}${extra ? " " + extra : ""}`.trim()
+            return runExecution({ command, workdir: input.workdir ?? undefined }, context)
           },
         })
 
@@ -767,11 +785,12 @@ export const Plugin = {
             const isGitlab = input.forge === "glab" || input.forge === "gitlab"
             const bin = isGitlab ? "glab" : "gh"
             const parts: string[] = [bin]
-            if (input.entity === "api") {
+            const entity = input.entity ?? "issue"
+            if (entity === "api") {
               parts.push("api", "-X", "GET")
               if (input.target) parts.push(input.target)
             } else {
-              parts.push(input.entity)
+              parts.push(entity)
               const action = input.action ?? "list"
               parts.push(action)
               if (input.target) parts.push(input.target)
@@ -782,7 +801,7 @@ export const Plugin = {
               }
             }
             const command = parts.join(" ")
-            return runExecution({ command }, context)
+            return runExecution({ command, workdir: input.workdir ?? undefined }, context)
           },
         })
       })

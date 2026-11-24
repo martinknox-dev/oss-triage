@@ -251,9 +251,26 @@ const layer = Layer.effect(
             if (model.enabled) other.set(model.type!, [...(other.get(model.type!) ?? []), model])
           }),
         )
+        const modelPriority = (model: Info) => {
+          const pid = model.providerID.toLowerCase()
+          const mid = model.id.toLowerCase()
+          if (
+            pid.includes("siliconflow") ||
+            pid.includes("openrouter") ||
+            mid.includes("deepseek-v4.1-flash") ||
+            mid.includes("glm-5.3-flash")
+          )
+            return 3
+          if (pid.includes("groq") || mid.includes("gpt-oss")) return 1
+          return 2
+        }
         const all = Array.from(byProvider.values())
           .flatMap((models) => Array.from(models.values()))
-          .sort((left, right) => right.time.released - left.time.released)
+          .sort((left, right) => {
+            const pDiff = modelPriority(right) - modelPriority(left)
+            if (pDiff !== 0) return pDiff
+            return right.time.released - left.time.released
+          })
         other.forEach((models) => models.sort((left, right) => right.time.released - left.time.released))
         cached = freeze(
           { data, all, available: preferFree(all.filter((model) => model.enabled)), other, byProvider },
@@ -335,8 +352,10 @@ export const node = makeLocationNode({ service: Service, layer, deps: [Provider.
 // Signed out, only free OpenCode models are enabled. Clients default to the first available model, so keep
 // these free models ahead of each new free launch instead of letting release order pick the default.
 const PREFERRED_FREE = [
-  "big-pickle",
+  "deepseek-v4.1-flash",
+  "glm-5.3-flash",
   "deepseek-v4.1-flash-free",
+  "big-pickle",
   "muse-spark-1.3-contributor-free",
 ]
 

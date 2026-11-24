@@ -69,8 +69,17 @@ export const policy = Effect.gen(function* () {
   const unreachable = yield* Schedule.toStep(unreachableSchedule)
   let attempt = 1
   let timeouts = 0
+  let rateLimits = 0
   return (input: Input) =>
     Effect.gen(function* () {
+      if (input.cause.reason._tag === "RateLimit") {
+        rateLimits++
+        // Stop looping on throttled models; allow at most 1 short retry and fail fast
+        if (rateLimits > 1) return undefined
+        if (input.cause.reason.retryAfterMs !== undefined && input.cause.reason.retryAfterMs > 10_000) {
+          return undefined
+        }
+      }
       const now = yield* Clock.currentTimeMillis
       // Unreachable failures don't spend the general allowance, so a flaky link that also drops streams keeps it.
       const next = yield* (input.retry && isUnreachable(input.cause) ? unreachable : step)(now, input).pipe(

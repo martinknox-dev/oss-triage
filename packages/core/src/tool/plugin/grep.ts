@@ -9,7 +9,7 @@ import { Location } from "../../location.js"
 import { FileAccess } from "../../file-access.js"
 import { Permission } from "../../permission.js"
 import { Ripgrep } from "../../ripgrep.js"
-import { RelativePath } from "../../schema.js"
+import { PositiveInt, RelativePath } from "../../schema.js"
 import { ToolSearch } from "../search.js"
 
 export const name = "grep"
@@ -20,19 +20,19 @@ export const Input = Schema.Struct({
     .annotate({
       description: "Regular expression or literal text to match in file contents.",
     }),
-  path: Schema.optionalKey(RelativePath).annotate({
+  path: Schema.optionalKey(Schema.NullOr(RelativePath)).annotate({
     description: "File or directory to search. Defaults to the current working directory.",
   }),
-  include: FileSystem.GrepInput.fields.include.annotate({
+  include: Schema.optionalKey(Schema.NullOr(Schema.String)).annotate({
     description: 'Glob pattern to filter files (for example, "*.js" or "*.{ts,tsx}")',
   }),
-  literal: FileSystem.GrepInput.fields.literal.annotate({
+  literal: Schema.optionalKey(Schema.NullOr(Schema.Boolean)).annotate({
     description: "Treat `pattern` as exact text instead of a regular expression (default: false).",
   }),
-  caseSensitive: FileSystem.GrepInput.fields.caseSensitive.annotate({
+  caseSensitive: Schema.optionalKey(Schema.NullOr(Schema.Boolean)).annotate({
     description: "Use case-sensitive matching (default: true).",
   }),
-  limit: FileSystem.GrepInput.fields.limit.annotate({
+  limit: Schema.optionalKey(Schema.NullOr(PositiveInt)).annotate({
     description: `Maximum number of matching lines to return (default: ${FileSystem.DEFAULT_SEARCH_LIMIT})`,
   }),
 })
@@ -106,9 +106,9 @@ export const Plugin = {
                   cwd,
                   pattern: input.pattern,
                   file: type === "file" ? path.basename(root) : undefined,
-                  include: input.include,
-                  literal: input.literal,
-                  caseSensitive: input.caseSensitive,
+                  include: input.include ?? undefined,
+                  literal: input.literal ?? undefined,
+                  caseSensitive: input.caseSensitive ?? undefined,
                   limit,
                 }),
               )

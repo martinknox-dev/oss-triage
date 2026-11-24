@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { validateReadOnlyCommand } from "../src/tool/plugin/shell"
+import { validateReadOnlyCommand, GitInspectInput, ForgeInspectInput } from "../src/tool/plugin/shell"
 import { PluginInternal } from "../src/plugin/internal"
 import { CodeModeBun } from "../src/codemode/bun"
 import { SessionSystemPrompt } from "../src/session/system-prompt"
 import { ConfigDiscovery } from "../src/config/discovery"
 import { Path } from "@opencode/util/global"
+import { Schema } from "effect"
 
 describe("Strict Read-Only Enforcement", () => {
   describe("validateReadOnlyCommand allowlist", () => {
@@ -130,6 +131,32 @@ describe("Strict Read-Only Enforcement", () => {
 
     test("Global path uses oss-triage application namespace", () => {
       expect(Path.config).toContain("oss-triage")
+    })
+  })
+
+  describe("Tool Schemas and Parameter Nullability", () => {
+    test("GitInspectInput accepts null or omitted workdir, args, and subcommand", () => {
+      const decoded1 = Schema.decodeUnknownSync(GitInspectInput)({ workdir: null })
+      expect(decoded1.workdir).toBeNull()
+      const decoded2 = Schema.decodeUnknownSync(GitInspectInput)({})
+      expect(decoded2.workdir).toBeUndefined()
+      const decoded3 = Schema.decodeUnknownSync(GitInspectInput)({ subcommand: null, workdir: null, args: null })
+      expect(decoded3.subcommand).toBeNull()
+      expect(decoded3.workdir).toBeNull()
+    })
+
+    test("ForgeInspectInput accepts null or omitted parameters", () => {
+      const decoded = Schema.decodeUnknownSync(ForgeInspectInput)({
+        forge: null,
+        entity: null,
+        action: null,
+        target: null,
+        args: null,
+        workdir: null,
+      })
+      expect(decoded.workdir).toBeNull()
+      expect(decoded.entity).toBeNull()
+      expect(decoded.forge).toBeNull()
     })
   })
 })
