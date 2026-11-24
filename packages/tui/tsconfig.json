@@ -9,5 +9,6 @@
     "noUncheckedIndexedAccess": false,
     "noUnusedLocals": true
   },
+  "exclude": ["test", "test/**/*", "src/simulation", "src/simulation/**/*"],
   "references": [{ "path": "../core" }]
 }

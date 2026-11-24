@@ -275,10 +275,6 @@ export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
             }),
           )
         }
-        if (process.env.OPENCODE_DRIVE) {
-          const { Drive } = yield* Effect.promise(() => import("@opencode/simulation/frontend"))
-          return yield* Drive.create(options, input.app.version)
-        }
         return yield* Effect.acquireRelease(
           Effect.tryPromise({
             try: () => createCliRenderer(options),
@@ -669,7 +665,7 @@ function App() {
         return
       }
 
-      setTerminalTitle(renderer, `Triage | ${title.length > 40 ? title.slice(0, 37) + "â€¦" : title}`)
+      setTerminalTitle(renderer, `Triage | ${title.length > 40 ? title.slice(0, 37) + "..." : title}`)
       return
     }
 
