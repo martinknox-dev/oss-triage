@@ -33,7 +33,6 @@ export function Home() {
   const location = useLocation()
   const dimensions = useTerminalDimensions()
   const theme = useTheme()
-  const [logoWidth, setLogoWidth] = createSignal(0)
   // Global MCP elicitations can arrive without a session route, so keep them reachable from Home.
   const currentLocation = () => route.location ?? data.location.default()
   const forms = createMemo(() => data.session.form.list("global", currentLocation()) ?? [])

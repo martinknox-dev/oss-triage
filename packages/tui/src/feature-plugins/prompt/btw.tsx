@@ -54,8 +54,7 @@ export default Plugin.define({
               title: "Ask a side question",
               description: "One-shot answer from the session's context without adding to the conversation",
               group: "Session",
-              palette: true,
-              slash: { name: "btw", arguments: true },
+              palette: undefined,
               async run(input) {
                 const route = context.ui.router.current()
                 if (route.type !== "session") {

@@ -480,19 +480,46 @@ export function Autocomplete(props: {
     props.input().cursorOffset = measureEditText(newText, { widthMethod: renderer.widthMethod })
   }
 
+  const ALLOWED_SLASH_COMMANDS = new Set([
+    "models",
+    "connect",
+    "login",
+    "auth",
+    "variants",
+    "thinking",
+    "effort",
+    "clear",
+    "new",
+    "sessions",
+    "resume",
+    "continue",
+    "diff",
+    "themes",
+    "settings",
+    "help",
+    "exit",
+    "quit",
+    "q",
+    "check",
+    "triage",
+  ])
+
   const commands = createMemo((): AutocompleteOption[] => {
     const results: AutocompleteOption[] = keymapCommands().flatMap((command) => {
       const slash = command.slash
       if (!slash) return []
-      return [slash.name, ...(slash.aliases ?? [])].map((name) => ({
-        display: `/${name}`,
-        description: command.description ?? command.title,
-        onSelect: slash.arguments ? () => insertSlash(name) : command.run,
-      }))
+      return [slash.name, ...(slash.aliases ?? [])]
+        .filter((name) => ALLOWED_SLASH_COMMANDS.has(name))
+        .map((name) => ({
+          display: `/${name}`,
+          description: command.description ?? command.title,
+          onSelect: slash.arguments ? () => insertSlash(name) : command.run,
+        }))
     })
     const commandNames = new Set<string>()
 
     for (const serverCommand of data.location.command.list(location.current) ?? []) {
+      if (!ALLOWED_SLASH_COMMANDS.has(serverCommand.name)) continue
       commandNames.add(serverCommand.name)
       results.push({
         display: "/" + serverCommand.name,
@@ -550,7 +577,7 @@ export function Autocomplete(props: {
     const nonFileOptions: AutocompleteOption[] =
       store.visible === "reference"
         ? [...skillOptions(), ...referenceAliasesValue, ...agentsValue]
-        : store.index === 0
+        : store.visible === "command" || store.index === 0
           ? [...commandsValue]
           : []
 

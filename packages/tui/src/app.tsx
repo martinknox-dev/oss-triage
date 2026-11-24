@@ -848,7 +848,7 @@ function App() {
         name: "open.menu",
         title: "Open session or project",
         category: "Session",
-        slash: { name: "open", aliases: ["projects", "project"] },
+        palette: undefined,
         run: () => {
           if (dialog.key === DialogOpenKey) return
           dialog.replace(() => <DialogOpen sessions={openSessions()} onLoad={setOpenSessions} />, undefined, {
@@ -930,6 +930,21 @@ function App() {
         },
       },
       {
+        name: "triage.check",
+        title: "Run triage check",
+        description: "Check for duplicate issues, prior art, or available unassigned tasks",
+        category: "Triage",
+        slash: { name: "check", aliases: ["triage"] },
+        run: () => {
+          toast.show({
+            title: "OSS Triage Check",
+            message: "Describe an issue or ask to find unassigned tasks to start triaging.",
+            variant: "info",
+            duration: 5000,
+          })
+        },
+      },
+      {
         name: "model.cycle_recent",
         title: "Model cycle",
         category: "Agent",
@@ -969,7 +984,7 @@ function App() {
         name: "agent.list",
         title: "Switch agent",
         category: "Agent",
-        slash: { name: "agents" },
+        palette: undefined,
         run: () => {
           dialog.replace(() => <DialogAgent />)
         },
@@ -978,7 +993,7 @@ function App() {
         name: "usage.show",
         title: "View usage",
         category: "Agent",
-        slash: { name: "usage" },
+        palette: undefined,
         run: () => {
           dialog.replace(() => <DialogUsage />)
         },
@@ -1095,7 +1110,7 @@ function App() {
       {
         name: "opencode.status",
         title: "View status",
-        slash: { name: "status" },
+        palette: undefined,
         run: () => {
           dialog.replace(() => <DialogStatus />)
         },
@@ -1105,8 +1120,8 @@ function App() {
         ? [
             {
               name: "opencode.update",
-              title: "Update OpenCode",
-              slash: { name: "update" },
+              title: "Update",
+              palette: undefined,
               run: () => updater.open?.("manual"),
               category: "System",
             },
@@ -1115,7 +1130,7 @@ function App() {
       {
         name: "server.pair",
         title: "Pair device",
-        slash: { name: "pair", aliases: ["web"] },
+        palette: undefined,
         run: () => {
           dialog.replace(() => <DialogPair />)
         },
@@ -1126,12 +1141,12 @@ function App() {
             {
               name: "service.restart",
               title: "Restart service",
-              slash: { name: "restart" },
+              palette: undefined,
               run: async () => {
                 const restart = client.restart
                 if (!restart) return
                 dialog.clear()
-                toast.show({ variant: "info", message: "Restarting serviceâ€¦", duration: 30000 })
+                toast.show({ variant: "info", message: "Restarting service…", duration: 30000 })
                 // restart resolves once the replacement service is healthy; the
                 // event stream reattaches through the reconnect loop.
                 await restart()
@@ -1145,10 +1160,10 @@ function App() {
       {
         name: "location.reload",
         title: "Reload configuration",
-        slash: { name: "reload" },
+        palette: undefined,
         run: async () => {
           dialog.clear()
-          toast.show({ variant: "info", message: "Reloading configurationâ€¦", duration: 30000 })
+          toast.show({ variant: "info", message: "Reloading configuration…", duration: 30000 })
           await client.api.location
             .reload()
             .then(() => {
@@ -1161,7 +1176,7 @@ function App() {
       {
         name: "opencode.debug",
         title: "View debug info",
-        slash: { name: "debug" },
+        palette: undefined,
         run: () => {
           dialog.replace(() => <DialogDebug />)
         },

@@ -337,8 +337,7 @@ function Commands(props: { context: Plugin.Context }) {
         id: "plugins.list",
         title: "Plugins",
         group: "System",
-        slash: { name: "plugins" },
-        palette: true,
+        palette: undefined,
         run() {
           props.context.ui.dialog.show(() => <PluginsDialog context={props.context} plugins={plugins} />)
         },

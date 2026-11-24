@@ -197,8 +197,7 @@ export default Plugin.define({
               id: "stats.open",
               title: "Usage statistics",
               group: "System",
-              slash: { name: "stats" },
-              palette: true,
+              palette: undefined,
               run() {
                 const current = context.ui.router.current()
                 if (current.type === "plugin" && current.name === "stats") return

@@ -1063,7 +1063,7 @@ export function Session(props: {
       title: "Rename session",
       id: "session.rename",
       group: "Session",
-      slash: { name: "rename", arguments: true as const },
+      palette: undefined,
       run: (input?: string) => {
         if (input === undefined) return DialogSessionRename.show(dialog, route.sessionID, session()?.title)
         const title = input.trim()
@@ -1087,7 +1087,7 @@ export function Session(props: {
       title: "Fork session",
       id: "session.fork",
       group: "Session",
-      slash: { name: "fork" },
+      palette: undefined,
       run: () => {
         dialog.replace(() => (
           <DialogFork
@@ -1104,9 +1104,7 @@ export function Session(props: {
       title: "Compact session",
       id: "session.compact",
       group: "Session",
-      slash: {
-        name: "compact",
-      },
+      palette: undefined,
       run: () => {
         const selection = local.model.current()
         void data.session
@@ -1281,9 +1279,7 @@ export function Session(props: {
       title: "Copy last assistant message",
       id: "messages.copy",
       group: "Session",
-      slash: {
-        name: "copy",
-      },
+      palette: undefined,
       run: () => {
         const lastAssistantMessage = messagesBeforeRevert().findLast(
           (msg) => msg.type === "assistant" || (msg.type === "compaction" && msg.status === "completed" && msg.summary.trim() !== ""),
@@ -1354,9 +1350,7 @@ export function Session(props: {
       title: "Export session transcript",
       id: "session.export",
       group: "Session",
-      slash: {
-        name: "export",
-      },
+      palette: undefined,
       run: async () => {
         try {
           const sessionData = session()

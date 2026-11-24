@@ -269,7 +269,7 @@ export function Prompt(props: PromptProps) {
       {
         id: "session.cd",
         title: "Change working directory",
-        slash: { name: "cd", arguments: true },
+        palette: undefined,
         run: async (input) => {
           if (!input?.trim()) {
             toast.show({ message: "Directory is required", variant: "error" })
@@ -546,7 +546,7 @@ export function Prompt(props: PromptProps) {
         title: "Open editor",
         category: "Session",
         name: "prompt.editor",
-        slash: { name: "editor" },
+        palette: undefined,
         run: async () => {
           dialog.clear()
 

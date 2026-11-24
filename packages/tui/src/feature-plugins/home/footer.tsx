@@ -41,7 +41,7 @@ function Mcp(props: { context: Plugin.Context }) {
             </Match>
           </Switch>
         </text>
-        <Show when={visibility().mcpCommand}>
+        <Show when={visibility().mcpCommand && false}>
           <text fg={props.context.theme.text.muted}>/mcps</text>
         </Show>
       </box>
@@ -66,7 +66,7 @@ function Plugins(props: { context: Plugin.Context }) {
           <span style={{ fg: props.context.theme.text.feedback.error.base }}>⊙ </span>
           {failed()} plugin{failed() === 1 ? "" : "s"} failed
         </text>
-        <Show when={visibility().pluginCommand}>
+        <Show when={visibility().pluginCommand && false}>
           <text fg={props.context.theme.text.muted}>/plugins</text>
         </Show>
       </box>
