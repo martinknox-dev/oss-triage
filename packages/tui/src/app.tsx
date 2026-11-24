@@ -213,6 +213,13 @@ export type TuiInput = {
   log?: LogSink
 }
 
+if (process.platform === "win32") {
+  try {
+    const { execSync } = require("node:child_process")
+    execSync("chcp 65001", { stdio: "ignore" })
+  } catch {}
+}
+
 export const run = Effect.fn("Tui.run")(function* (input: TuiInput) {
   const log = input.log ?? (() => {})
   const global = yield* Global.Service

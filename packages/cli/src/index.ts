@@ -1,5 +1,12 @@
 #!/usr/bin/env bun
 
+if (process.platform === "win32") {
+  try {
+    const { execSync } = await import("node:child_process")
+    execSync("chcp 65001", { stdio: "ignore" })
+  } catch {}
+}
+
 import { ensurePluginRuntime } from "@opencode/plugin/runtime"
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { Cause, Effect } from "effect"
