@@ -119,11 +119,16 @@ const paths = Effect.gen(function* () {
   const name = filename()
   const legacy = legacyFilename()
   const file = path.join(global.state, name)
+  const legacyState = path.join(path.dirname(global.state), "opencode")
+  const legacyConfig = path.join(path.dirname(global.config), "opencode")
   return {
     fs,
     file,
-    legacyConfigFile: legacy ? path.join(global.config, legacy) : undefined,
+    legacyConfigFile: legacy ? path.join(global.config, legacy) : path.join(legacyConfig, name),
     legacyRegistrationFiles: [
+      path.join(legacyState, name),
+      path.join(legacyState, "service-local.json"),
+      path.join(legacyState, "service.json"),
       ...(legacy ? [path.join(global.state, legacy)] : []),
       ...(name !== "service.json" && OPENCODE_CHANNEL !== "local" ? [path.join(global.state, "service.json")] : []),
     ],
