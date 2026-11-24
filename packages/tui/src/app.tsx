@@ -660,23 +660,23 @@ function App() {
     if (!terminalTitleEnabled()) return
 
     if (route.data.type === "home") {
-      setTerminalTitle(renderer, "OpenCode")
+      setTerminalTitle(renderer, "OSS Triage")
       return
     }
 
     if (route.data.type === "session") {
       const title = session?.title
       if (!title || isFallbackTitle(title)) {
-        setTerminalTitle(renderer, "OpenCode")
+        setTerminalTitle(renderer, "OSS Triage")
         return
       }
 
-      setTerminalTitle(renderer, `OC | ${title.length > 40 ? title.slice(0, 37) + "â€¦" : title}`)
+      setTerminalTitle(renderer, `Triage | ${title.length > 40 ? title.slice(0, 37) + "â€¦" : title}`)
       return
     }
 
     if (route.data.type === "plugin") {
-      setTerminalTitle(renderer, `OC | ${route.data.name}`)
+      setTerminalTitle(renderer, `Triage | ${route.data.name}`)
     }
   })
 
@@ -1525,4 +1525,5 @@ function App() {
     </box>
   )
 }
+
 
