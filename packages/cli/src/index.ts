@@ -34,6 +34,12 @@ process.env.no_proxy = noProxy
 
 ensurePluginRuntime()
 
+if (process.env.OSS_TRIAGE_CWD) {
+  try {
+    process.chdir(process.env.OSS_TRIAGE_CWD)
+  } catch {}
+}
+
 if (process.env.OSS_TRIAGE_SSH_ASKPASS_PORT ?? process.env.OPENCODE_SSH_ASKPASS_PORT) {
   const { askpass } = await import("./ssh-askpass")
   process.exit(await Effect.runPromise(askpass.pipe(Effect.provide(NodeServices.layer))))
