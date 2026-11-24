@@ -1558,8 +1558,8 @@ export function Prompt(props: PromptProps) {
       const agent = local.agent.current()
       const model = local.model.parsed()
       return {
-        agentLabel: agent ? Locale.titlecase(agent.id) : undefined,
-        agentColor: agent ? local.agent.color(agent.id) : undefined,
+        agentLabel: undefined,
+        agentColor: undefined,
         modelLabel: model.model,
         providerLabel: model.provider,
         variant: local.model.variant.current(),
@@ -1592,20 +1592,19 @@ export function Prompt(props: PromptProps) {
   const highlight = createMemo(() => {
     if (muted()) return theme.border.base
     if (store.mode === "shell")
-      // The new designs' interactive color matches the first agent's, so shell takes the second categorical color.
       return newDesigns() ? (theme.categorical[1] ?? theme.categorical[0])[400] : theme.text.action.primary.selected
-    return promptDisplay().agentColor ?? theme.border.base
+    return theme.border.base
   })
-  const agentLabel = createMemo(() => (store.mode === "shell" ? "Shell" : promptDisplay().agentLabel))
+  const agentLabel = createMemo(() => undefined)
   const animateMetadata = !revealedPromptMetadata.has(local)
   const metadataAnimationsEnabled = () => animationsEnabled() && animateMetadata
-  const agentMetaAlpha = createFadeIn(() => !!agentLabel(), metadataAnimationsEnabled)
+  const agentMetaAlpha = () => 0
   const modelMetaAlpha = createFadeIn(
-    () => !!promptDisplay().agentLabel && store.mode === "normal",
+    () => store.mode === "normal",
     metadataAnimationsEnabled,
   )
   const variantMetaAlpha = createFadeIn(
-    () => !!promptDisplay().agentLabel && store.mode === "normal" && !!promptDisplay().variant,
+    () => store.mode === "normal" && !!promptDisplay().variant,
     metadataAnimationsEnabled,
   )
   createEffect(() => {

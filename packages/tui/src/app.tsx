@@ -55,7 +55,6 @@ import { EditorContextProvider } from "./context/editor"
 import { useEvent } from "./context/event"
 import { ClientProvider, useClient } from "./context/client"
 import { StartupLoading } from "./component/startup-loading"
-import { DevToolsBar } from "./component/devtools-bar"
 import { Reconnecting } from "./component/reconnecting"
 import { MigrationOverlay } from "./component/migration-overlay"
 import { DataProvider, useData } from "./context/data"
@@ -497,7 +496,7 @@ function App() {
   const app = useTuiApp()
   const startup = useTuiStartup()
   const config = useConfig()
-  const devtools = createMemo(() => config.data.debug?.devtools ?? app.channel === "local")
+  const devtools = () => false
   const route = useRoute()
   const dimensions = useTerminalDimensions()
   const renderer = useRenderer()
@@ -785,7 +784,7 @@ function App() {
         title: "Switch session",
         category: "Session",
         suggested: data.session.list().length > 0,
-        slash: { name: "sessions", aliases: ["resume", "continue"] },
+        slash: { name: "sessions" },
         run: () => {
           dialog.replace(() => <DialogSessionList />)
         },
@@ -1028,8 +1027,7 @@ function App() {
         name: "variant.list",
         title: "Switch model variant",
         category: "Agent",
-        palette: local.model.variant.list().length === 0 ? undefined : (true as const),
-        slash: { name: "variants", aliases: ["thinking", "effort"] },
+        palette: undefined,
         run: () => {
           if (local.model.variant.list().length === 0) {
             return toast.show({
@@ -1076,7 +1074,7 @@ function App() {
         name: "provider.connect",
         title: "Connect an integration",
         suggested: !connected(),
-        slash: { name: "connect", aliases: ["login", "auth"] },
+        slash: { name: "connect" },
         run: () => {
           dialog.replace(() => (
             <DialogIntegration
@@ -1234,7 +1232,7 @@ function App() {
       {
         name: "app.exit",
         title: "Exit the app",
-        slash: { name: "exit", aliases: ["quit", "q"] },
+        slash: { name: "exit", aliases: ["quit"] },
         run: () => exit(),
         category: "System",
       },
@@ -1526,9 +1524,7 @@ function App() {
           <PaneResizeHandle resize={tabsResize} left={tabsResize.size() - 1} />
         </Show>
       </box>
-      <Show when={devtools() && !(route.data.type === "plugin" && route.data.id === "opencode.stats")}>
-        <DevToolsBar />
-      </Show>
+
       <Show when={!startup.skipInitialLoading}>
         <StartupLoading ready={plugins.ready} />
       </Show>
