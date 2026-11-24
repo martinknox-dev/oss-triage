@@ -33,6 +33,8 @@ import {
   MouseEvent,
 } from "@opentui/core"
 import { Prompt, type PromptRef } from "../../component/prompt"
+import { TelemetryHeaderBar } from "../../component/telemetry-header"
+import { AuditChecklistSidebar, AuditChecklistStrip } from "./audit-checklist"
 import {
   mediaHashFromUri,
   type PromptAttachment,
@@ -1515,14 +1517,19 @@ export function Session(props: {
         pendingDelivery: (inboxID) => pendingDeliveries().get(inboxID),
       }}
     >
-      <box flexDirection="row" flexGrow={1} minHeight={0}>
-        <box
-          flexGrow={1}
-          minHeight={0}
-          paddingBottom={1}
-          paddingLeft={dimensions().width < 44 ? 1 : 2}
-          paddingRight={dimensions().width < 44 ? 1 : 2}
-        >
+      <box flexGrow={1} minHeight={0} flexDirection="column">
+        <TelemetryHeaderBar />
+        <Show when={dimensions().width < 105}>
+          <AuditChecklistStrip messages={messages} />
+        </Show>
+        <box flexDirection="row" flexGrow={1} minHeight={0}>
+          <box
+            flexGrow={1}
+            minHeight={0}
+            paddingBottom={1}
+            paddingLeft={dimensions().width < 44 ? 1 : 2}
+            paddingRight={dimensions().width < 44 ? 1 : 2}
+          >
           <Show when={session()}>
             <box flexGrow={1} minHeight={0} position="relative">
               <scrollbox
@@ -1668,7 +1675,20 @@ export function Session(props: {
             </box>
           </Show>
         </box>
+        <Show when={dimensions().width >= 105}>
+          <AuditChecklistSidebar
+            messages={messages}
+            onCommand={(cmd) => {
+              const prompt = promptRef.current
+              if (prompt) {
+                prompt.set({ text: cmd, files: [], agents: [], pasted: [] })
+                prompt.focus()
+              }
+            }}
+          />
+        </Show>
       </box>
+    </box>
     </context.Provider>
   )
 }
