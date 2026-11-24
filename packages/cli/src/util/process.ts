@@ -7,7 +7,8 @@ export function selfCommand() {
   if (runtime !== "bun" && runtime !== "node" && runtime !== "nodejs") return [process.execPath]
   if (!entrypoint) throw new Error("Failed to resolve CLI entrypoint")
   if (runtime === "node" || runtime === "nodejs") return [process.execPath, ...nodeFlags(), entrypoint]
-  return [process.execPath, entrypoint]
+  const cliDir = entrypoint.includes("src") ? path.dirname(path.dirname(entrypoint)) : path.dirname(entrypoint)
+  return [process.execPath, "--cwd", cliDir, entrypoint]
 }
 
 function nodeFlags() {

@@ -3,7 +3,7 @@ export * as Config from "."
 import { createBindingLookup } from "@opentui/keymap/extras"
 import { Vcs } from "@opencode/schema/vcs"
 import { Schema } from "effect"
-import { createContext, createMemo, onCleanup, type JSX, useContext } from "solid-js"
+import { createContext, createMemo, onCleanup, type JSX, useContext, createComponent } from "solid-js"
 import { createStore, reconcile } from "solid-js/store"
 import { safeWatch } from "../util/watch"
 import path from "path"
@@ -370,9 +370,12 @@ export function ConfigProvider(props: {
       })
     : undefined
   onCleanup(() => watcher?.close())
-  return (
-    <ConfigContext.Provider value={{ data: config, path: host?.path, update }}>{props.children}</ConfigContext.Provider>
-  )
+  return createComponent(ConfigContext.Provider, {
+    value: { data: config, path: host?.path, update },
+    get children() {
+      return props.children
+    },
+  })
 }
 
 export function useConfig() {
