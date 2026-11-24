@@ -29,6 +29,7 @@ export const Server = GlobalFlag.Setting("server")({
 const ServerFlags = [Standalone, Server] as const
 
 declare const OPENCODE_CLI_NAME: string | undefined
+declare const OSS_TRIAGE_CLI_NAME: string | undefined
 
 const ServerParams = {
   standalone: Standalone.flag,
@@ -69,45 +70,51 @@ const LoginParams = {
   ),
 }
 
-const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME : "triage", {
-  description: "OSS Triage - Autonomous open-source contribution and triage agent",
-  params: {
-    ...ServerParams,
-    ...PermissionParams,
-    directory: Argument.String("directory").pipe(
-      Argument.withDescription("Directory to start OSS Triage in"),
-      Argument.optional,
-    ),
-    continue: Flag.Boolean("continue").pipe(
-      Flag.withAlias("c"),
-      Flag.withDescription("Continue the last session"),
-      Flag.withDefault(false),
-    ),
-    session: Flag.String("session").pipe(
-      Flag.withAlias("s"),
-      Flag.withDescription("Session ID to continue, or to create if it does not exist"),
-      Flag.optional,
-    ),
-    prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
-  },
-  commands: [
-    Spec.make("upgrade", {
-      description: "Upgrade OpenCode to the latest or a specific version",
-      aliases: ["update"],
-      params: {
-        target: Argument.String("target").pipe(
-          Argument.withDescription("Version to upgrade to (with or without a leading v)"),
-          Argument.optional,
-        ),
-        method: Flag.Literals("method", Updater.methods).pipe(
-          Flag.withAlias("m"),
-          Flag.withDescription("Installation method to use"),
-          Flag.optional,
-        ),
-      },
-    }),
-    Spec.make("uninstall", {
-      description: "Uninstall OpenCode, keeping session data, configuration, and state",
+const Root = Spec.make(
+  typeof OSS_TRIAGE_CLI_NAME === "string"
+    ? OSS_TRIAGE_CLI_NAME
+    : typeof OPENCODE_CLI_NAME === "string"
+      ? OPENCODE_CLI_NAME
+      : "triage",
+  {
+    description: "OSS Triage - Autonomous open-source contribution and triage agent",
+    params: {
+      ...ServerParams,
+      ...PermissionParams,
+      directory: Argument.String("directory").pipe(
+        Argument.withDescription("Directory to start OSS Triage in"),
+        Argument.optional,
+      ),
+      continue: Flag.Boolean("continue").pipe(
+        Flag.withAlias("c"),
+        Flag.withDescription("Continue the last session"),
+        Flag.withDefault(false),
+      ),
+      session: Flag.String("session").pipe(
+        Flag.withAlias("s"),
+        Flag.withDescription("Session ID to continue, or to create if it does not exist"),
+        Flag.optional,
+      ),
+      prompt: Flag.String("prompt").pipe(Flag.withDescription("Prompt to use"), Flag.optional),
+    },
+    commands: [
+      Spec.make("upgrade", {
+        description: "Upgrade OSS Triage to the latest or a specific version",
+        aliases: ["update"],
+        params: {
+          target: Argument.String("target").pipe(
+            Argument.withDescription("Version to upgrade to (with or without a leading v)"),
+            Argument.optional,
+          ),
+          method: Flag.Literals("method", Updater.methods).pipe(
+            Flag.withAlias("m"),
+            Flag.withDescription("Installation method to use"),
+            Flag.optional,
+          ),
+        },
+      }),
+      Spec.make("uninstall", {
+        description: "Uninstall OSS Triage, keeping session data, configuration, and state",
       params: {
         dryRun: Flag.Boolean("dry-run").pipe(
           Flag.withDescription("Show what would be removed without removing"),

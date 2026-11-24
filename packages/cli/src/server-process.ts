@@ -31,14 +31,11 @@ export type Options = {
 
 // The process effect lives until server shutdown; tracing it would parent every request to one process-lifetime trace.
 export const run = Effect.fnUntraced(function* (options: Options) {
+  const configDir = process.env.OSS_TRIAGE_CONFIG_DIR ?? process.env.OPENCODE_CONFIG_DIR
   return yield* processEffect(options).pipe(
     Effect.provide(
       LayerNode.compile(LayerNode.group([Global.node, AppProcess.node]), {
-        replacements: [
-          Global.node.replace(
-            Global.layerWith(process.env.OPENCODE_CONFIG_DIR ? { config: process.env.OPENCODE_CONFIG_DIR } : {}),
-          ),
-        ],
+        replacements: [Global.node.replace(Global.layerWith(configDir ? { config: configDir } : {}))],
       }),
     ),
     Effect.provide(NodeServices.layer),
@@ -46,7 +43,8 @@ export const run = Effect.fnUntraced(function* (options: Options) {
 })
 
 const processEffect = Effect.fnUntraced(function* (options: Options) {
-  const inherited = process.env.OPENCODE_PTY_HANDOFF
+  const inherited = process.env.OSS_TRIAGE_PTY_HANDOFF ?? process.env.OPENCODE_PTY_HANDOFF
+  delete process.env.OSS_TRIAGE_PTY_HANDOFF
   delete process.env.OPENCODE_PTY_HANDOFF
   const handoff =
     inherited === undefined

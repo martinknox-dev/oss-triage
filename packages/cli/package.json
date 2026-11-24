@@ -5,6 +5,8 @@
   "type": "module",
   "license": "MIT",
   "bin": {
+    "oss-triage": "./bin/opencode.cjs",
+    "triage": "./bin/opencode.cjs",
     "opencode": "./bin/opencode.cjs",
     "opencode2": "./bin/opencode2.cjs"
   },

@@ -6,6 +6,10 @@
     "private":  true,
     "type":  "module",
     "packageManager":  "bun@1.4.4",
+    "bin": {
+      "oss-triage": "./packages/cli/bin/opencode.cjs",
+      "triage": "./packages/cli/bin/opencode.cjs"
+    },
     "scripts":  {
                     "dev":  "bun run --cwd packages/cli src/index.ts",
                     "dev:live":  "sh -c \u0027OPENCODE_TUI_CHANNEL=dev OPENCODE_PASSWORD=\"$(opencode service get password)\" exec bun run dev \"$@\" --server \"$(opencode service status)\"\u0027 --",
