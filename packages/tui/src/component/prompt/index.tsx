@@ -1106,7 +1106,7 @@ export function Prompt(props: PromptProps) {
     // input's native onSubmit racing another dispatch). Without this guard,
     // a second call slips past the empty-input check before the first call
     // clears `store.prompt.text`, then awaits its own `session.create` and
-    // ultimately reads the now-empty store â€” sending a phantom empty prompt
+    // ultimately reads the now-empty store — sending a phantom empty prompt
     // to a freshly created session.
     if (submitting) return false
     submitting = true
@@ -1237,7 +1237,7 @@ export function Prompt(props: PromptProps) {
 
       // Optimistic create: the data layer mints the ID client-side and admits
       // a local session record synchronously, so the navigation below happens
-      // immediately â€” enter feels sent even while the create round-trip is in
+      // immediately — enter feels sent even while the create round-trip is in
       // flight. Sends against the new session gate on the request.
       const newSessionID = args.takeNewSessionID()
       const created = data.session.create({
@@ -1688,7 +1688,7 @@ export function Prompt(props: PromptProps) {
           borderColor={borderHighlight()}
           customBorderChars={{
             ...SplitBorder.customBorderChars,
-            bottomLeft: "â•¹",
+            bottomLeft: "╹",
           }}
         >
           <box
@@ -1886,7 +1886,7 @@ export function Prompt(props: PromptProps) {
           borderColor={borderHighlight()}
           customBorderChars={{
             ...EmptyBorder,
-            vertical: promptBg().a !== 0 ? "â•¹" : " ",
+            vertical: promptBg().a !== 0 ? "╹" : " ",
           }}
         >
           <box
@@ -1897,7 +1897,7 @@ export function Prompt(props: PromptProps) {
               promptBg().a !== 0
                 ? {
                     ...EmptyBorder,
-                    horizontal: "â–€",
+                    horizontal: "▀",
                   }
                 : {
                     ...EmptyBorder,
@@ -1922,7 +1922,7 @@ export function Prompt(props: PromptProps) {
                   <Match when={status() === "running"}>
                     <box flexDirection="row" gap={1} flexGrow={1} justifyContent="flex-start">
                       <box marginLeft={1}>
-                        <Show when={config.animations ?? true} fallback={<text fg={theme.text.muted}>[â‹¯]</text>}>
+                        <Show when={config.animations ?? true} fallback={<text fg={theme.text.muted}>[⋯]</text>}>
                           <spinner color={spinnerDef().color} frames={spinnerDef().frames} interval={40} />
                         </Show>
                       </box>

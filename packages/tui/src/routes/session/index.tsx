@@ -1578,7 +1578,7 @@ export function Session(props: {
             </box>
             <box height={1} flexShrink={0} flexDirection="row" justifyContent="flex-end">
               <Show when={firstJump()}>
-                <text fg={theme.text.feedback.info.base}>Loading session historyâ€¦</text>
+                <text fg={theme.text.feedback.info.base}>Loading session history…</text>
               </Show>
               <Show when={!firstJump() && awayFromBottom()}>
                 <box
@@ -1591,7 +1591,7 @@ export function Session(props: {
                   <text
                     fg={latestHovered() ? theme.text.action.secondary.hovered : theme.text.action.secondary.base}
                   >
-                    Jump to latest â†“
+                    Jump to latest ↓
                   </text>
                 </box>
               </Show>
@@ -1814,14 +1814,14 @@ function TurnTokenUsage(props: {
             <span>{expanded() ? "- " : "+ "}</span>
             <span style={{ attributes: TextAttributes.BOLD }}>Tokens</span>
             <span>
-              : {summary().count} {summary().count === 1 ? "step" : "steps"} Â· latest:{" "}
-              {summary().latestNewTokens.toLocaleString()} new Â· {summary().latestCached.toLocaleString()} cached Â·{" "}
+              : {summary().count} {summary().count === 1 ? "step" : "steps"} · latest:{" "}
+              {summary().latestNewTokens.toLocaleString()} new · {summary().latestCached.toLocaleString()} cached ·{" "}
               {summary().latestTotal.toLocaleString()} total
             </span>
             <Show when={summary().reuseDrops > 0}>
               <span style={{ fg: theme.text.feedback.warning.base }}>
                 {" "}
-                Â· ! {summary().reuseDrops} likely cache {summary().reuseDrops === 1 ? "bust" : "busts"}
+                · ! {summary().reuseDrops} likely cache {summary().reuseDrops === 1 ? "bust" : "busts"}
               </span>
             </Show>
           </text>
@@ -2057,13 +2057,13 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
             <span style={{ fg: theme.text.muted }}>{model()}</span>
           </Show>
           <Show when={duration() && (ctx.terminal.width < 28 || ctx.terminal.width >= 36)}>
-            <span style={{ fg: theme.text.muted }}> Â· {Locale.duration(duration())}</span>
+            <span style={{ fg: theme.text.muted }}> · {Locale.duration(duration())}</span>
           </Show>
           <Show when={config.data.session.tps && tokensPerSecond()}>
-            {(value) => <span style={{ fg: theme.text.muted }}> Â· {value().toFixed(1)} tok/s</span>}
+            {(value) => <span style={{ fg: theme.text.muted }}> · {value().toFixed(1)} tok/s</span>}
           </Show>
           <Show when={interrupted()}>
-            <span style={{ fg: theme.text.muted }}> Â· interrupted</span>
+            <span style={{ fg: theme.text.muted }}> · interrupted</span>
           </Show>
         </text>
       </box>
@@ -2078,7 +2078,7 @@ function SessionSwitchMessageV2(props: { message: SessionMessageInfo }) {
     return (
       <box paddingLeft={3}>
         <text>
-          <span style={{ fg: theme.text.muted }}>â†³ Moved to </span>
+          <span style={{ fg: theme.text.muted }}>↳ Moved to </span>
           <span style={{ fg: theme.text.feedback.info.base }}>{props.message.location.directory}</span>
         </text>
       </box>
@@ -2131,8 +2131,8 @@ function SessionNoticeMessageV2(props: { message: SessionMessageInfo }) {
     if (state() === "error") return "failed"
     return state() ?? "finished"
   }
-  const heading = () => `${state() === "completed" ? "â†³" : "!"} ${actor()} ${status()}`
-  const suffix = () => Locale.truncateWidth(` Â· ${description()}`, Math.max(0, ctx.width - 3 - stringWidth(heading())))
+  const heading = () => `${state() === "completed" ? "↳" : "!"} ${actor()} ${status()}`
+  const suffix = () => Locale.truncateWidth(` · ${description()}`, Math.max(0, ctx.width - 3 - stringWidth(heading())))
   const color = () => {
     if (state() === "error") return theme.text.feedback.error.base
     if (state() === "cancelled") return theme.text.feedback.warning.base
@@ -2143,7 +2143,7 @@ function SessionNoticeMessageV2(props: { message: SessionMessageInfo }) {
     <Show
       when={completion()}
       fallback={
-        <InlineToolRow icon={source() === "goal" ? "â—Ž" : "â—ˆ"} color={theme.text.muted} pending="Notice" complete={true}>
+        <InlineToolRow icon={source() === "goal" ? "◎" : "◈"} color={theme.text.muted} pending="Notice" complete={true}>
           {text()}
         </InlineToolRow>
       }
@@ -2170,7 +2170,7 @@ function SessionNoticeMessageV2(props: { message: SessionMessageInfo }) {
 function SessionSkillMessage(props: { message: Extract<SessionMessageInfo, { type: "skill" }> }) {
   const theme = useTheme()
   return (
-    <InlineToolRow icon="â†’" color={theme.text.muted} pending="Skill" complete={true}>
+    <InlineToolRow icon="→" color={theme.text.muted} pending="Skill" complete={true}>
       Skill {props.message.name}
     </InlineToolRow>
   )
@@ -2194,7 +2194,7 @@ function CompactionMessage(props: { message: Extract<SessionMessageInfo, { type:
     const input = tokens.input + tokens.cache.read + tokens.cache.write
     const output = tokens.output + tokens.reasoning
     if (input + output <= 0) return
-    return `${Locale.number(input)} in Â· ${Locale.number(output)} out`
+    return `${Locale.number(input)} in · ${Locale.number(output)} out`
   }
   return (
     <box>
@@ -2203,12 +2203,12 @@ function CompactionMessage(props: { message: Extract<SessionMessageInfo, { type:
         <box flexDirection="row" gap={1} paddingLeft={1} paddingRight={1}>
           <Switch>
             <Match when={status() === "running"}>
-              <Show when={ctx.config.animations ?? true} fallback={<text fg={color()}>â‹¯</text>}>
+              <Show when={ctx.config.animations ?? true} fallback={<text fg={color()}>⋯</text>}>
                 <spinner frames={SPINNER_FRAMES} interval={80} color={color()} />
               </Show>
             </Match>
             <Match when={status() === "failed" && !cancelled()}>
-              <text fg={color()}>âœ—</text>
+              <text fg={color()}>✗</text>
             </Match>
           </Switch>
           <text fg={color()}>
@@ -2217,10 +2217,10 @@ function CompactionMessage(props: { message: Extract<SessionMessageInfo, { type:
               : "Compaction"}
           </text>
           <Show when={cancelled()}>
-            <text fg={color()}>Â· cancelled</text>
+            <text fg={color()}>· cancelled</text>
           </Show>
           <Show when={usage()}>
-            <text fg={color()}>Â· {usage()}</text>
+            <text fg={color()}>· {usage()}</text>
           </Show>
         </box>
         <box border={["top"]} borderColor={color()} flexGrow={1} />
@@ -2250,7 +2250,7 @@ function CompactionQueued() {
     <box flexDirection="row" alignItems="center">
       <box border={["top"]} borderColor={theme.border.base} flexGrow={1} />
       <box flexDirection="row" gap={1} paddingLeft={1} paddingRight={1}>
-        <text fg={theme.text.muted}>â—‡</text>
+        <text fg={theme.text.muted}>◇</text>
         <text fg={theme.text.muted}>Compaction queued</text>
       </box>
       <box border={["top"]} borderColor={theme.border.base} flexGrow={1} />
@@ -2514,7 +2514,7 @@ function QueuedPromptDock(props: { prompts: { id: string; text: string }[]; onOp
       >
         <text fg={theme.text.muted} wrapMode="none" truncate flexGrow={1} flexShrink={1} minWidth={0}>
           <span style={{ fg: theme.text.base }}>{props.prompts.length} queued</span>
-          <Show when={next()}>{(text) => <> Â· {text()}</>}</Show>
+          <Show when={next()}>{(text) => <> · {text()}</>}</Show>
         </text>
       </box>
     </box>
@@ -2541,7 +2541,7 @@ function FreeLimitNotice(props: { message: Pick<SessionMessageAssistant, "error"
     <box paddingLeft={3} flexDirection="column">
       <text fg={theme.text.muted}>You've used today's free messages.{reset() ? ` They reset at ${reset()}.` : ""}</text>
       <text fg={theme.text.muted}>
-        Upgrade to OpenCode Go â†’ <span style={{ fg: theme.text.base }}>/connect</span> Â· Switch model â†’{" "}
+        Upgrade to OSS Triage → <span style={{ fg: theme.text.base }}>/connect</span> · Switch model →{" "}
         <span style={{ fg: theme.text.base }}>/models</span>
       </text>
     </box>
@@ -2566,7 +2566,7 @@ function AssistantRetry(props: { retry: SessionMessageAssistant["retry"] }) {
       {(retry) => (
         <box paddingLeft={3}>
           <text fg={theme.text.feedback.warning.base}>
-            âš  {seconds() > 0 ? `Retrying in ${seconds()}s` : "Retry due"} Â· attempt {retry().attempt} Â·{" "}
+            ⚠️ {seconds() > 0 ? `Retrying in ${seconds()}s` : "Retry due"} · attempt {retry().attempt} ·{" "}
             {retry().error.message}
           </text>
         </box>
@@ -2603,6 +2603,12 @@ function ToolPart(props: { part: SessionMessageAssistantTool; images?: boolean }
 
   const content = (
     <Switch>
+      <Match when={display() === "git_inspect"}>
+        <GitInspect {...toolprops} />
+      </Match>
+      <Match when={display() === "forge_inspect"}>
+        <ForgeInspect {...toolprops} />
+      </Match>
       <Match when={display() === "shell"}>
         <Shell {...toolprops} />
       </Match>
@@ -2753,7 +2759,7 @@ function GenericTool(props: ToolProps) {
   return (
     <>
       <InlineTool
-        icon={props.part.state.status === "error" ? "âœ—" : "âœ“"}
+        icon={props.part.state.status === "error" ? "✗" : "✓"}
         complete={props.part.state.status === "completed"}
         pending={props.tool}
         spinner={loading()}
@@ -3134,9 +3140,9 @@ function ShellDisplay(props: {
           when={props.command}
           fallback={
             isRunning() || props.status === "streaming" ? (
-              <Spinner color={color()}>Writing commandâ€¦</Spinner>
+              <Spinner color={color()}>Writing command…</Spinner>
             ) : (
-              <text fg={theme.text.muted}>Writing commandâ€¦</text>
+              <text fg={theme.text.muted}>Writing command…</text>
             )
           }
         >
@@ -3205,7 +3211,7 @@ function Write(props: ToolProps) {
         </BlockTool>
       </Match>
       <Match when={true}>
-        <InlineTool icon="â†" pending="Preparing writeâ€¦" complete={stringValue(props.input.path)} part={props.part}>
+        <InlineTool icon="←" pending="Preparing write…" complete={stringValue(props.input.path)} part={props.part}>
           Write {pathFormatter.format(stringValue(props.input.path))}
         </InlineTool>
       </Match>
@@ -3213,10 +3219,50 @@ function Write(props: ToolProps) {
   )
 }
 
+function GitInspect(props: ToolProps) {
+  const pathFormatter = usePathFormatter()
+  const isRunning = createMemo(() => props.part.state.status === "running")
+  const sub = createMemo(() => stringValue(props.input.subcommand))
+  const workdir = createMemo(() => stringValue(props.input.workdir))
+
+  return (
+    <InlineTool
+      icon="◈"
+      pending="Inspecting local git…"
+      complete={props.part.state.status === "completed"}
+      spinner={isRunning()}
+      part={props.part}
+    >
+      git_inspect {sub() ? sub() : "snapshot"}
+      <Show when={workdir()}> in {pathFormatter.format(workdir()!)}</Show>
+    </InlineTool>
+  )
+}
+
+function ForgeInspect(props: ToolProps) {
+  const isRunning = createMemo(() => props.part.state.status === "running")
+  const issue = createMemo(() => props.input.issue_id ?? props.input.issue_iid)
+  const query = createMemo(() => stringValue(props.input.query))
+
+  return (
+    <InlineTool
+      icon="◆"
+      pending="Querying forge API…"
+      complete={props.part.state.status === "completed"}
+      spinner={isRunning()}
+      part={props.part}
+    >
+      forge_inspect
+      <Show when={issue() !== undefined}> #{String(issue())}</Show>
+      <Show when={query()}> "{query()}"</Show>
+    </InlineTool>
+  )
+}
+
 function Glob(props: ToolProps) {
   const pathFormatter = usePathFormatter()
   return (
-    <InlineTool icon="âœ±" pending="Finding filesâ€¦" complete={stringValue(props.input.pattern)} part={props.part}>
+    <InlineTool icon="✳" pending="Finding files…" complete={stringValue(props.input.pattern)} part={props.part}>
       Glob "{stringValue(props.input.pattern)}"{" "}
       <Show when={stringValue(props.input.path)}>in {pathFormatter.format(stringValue(props.input.path))} </Show>
       <Show when={finiteNumber(props.metadata.count)}>
@@ -3239,8 +3285,8 @@ function Read(props: ToolProps) {
   return (
     <>
       <InlineTool
-        icon="â†’"
-        pending="Reading fileâ€¦"
+        icon="→"
+        pending="Reading file…"
         complete={stringValue(props.input.path)}
         spinner={isRunning()}
         part={props.part}
@@ -3255,7 +3301,7 @@ function Read(props: ToolProps) {
         {(filepath) => (
           <box paddingLeft={3}>
             <text fg={theme.text.muted}>
-              â†³ Loaded {pathFormatter.format(filepath)}
+              ↳ Loaded {pathFormatter.format(filepath)}
             </text>
           </box>
         )}
@@ -3267,7 +3313,7 @@ function Read(props: ToolProps) {
 function Grep(props: ToolProps) {
   const pathFormatter = usePathFormatter()
   return (
-    <InlineTool icon="âœ±" pending="Searching contentâ€¦" complete={stringValue(props.input.pattern)} part={props.part}>
+    <InlineTool icon="✳" pending="Searching content…" complete={stringValue(props.input.pattern)} part={props.part}>
       Grep "{stringValue(props.input.pattern)}"{" "}
       <Show when={stringValue(props.input.path)}>in {pathFormatter.format(stringValue(props.input.path))} </Show>
       <Show when={finiteNumber(props.metadata.matches)}>
@@ -3279,7 +3325,7 @@ function Grep(props: ToolProps) {
 
 function WebFetch(props: ToolProps) {
   return (
-    <InlineTool icon="%" pending="Fetching from the webâ€¦" complete={stringValue(props.input.url)} part={props.part}>
+    <InlineTool icon="%" pending="Fetching from the web…" complete={stringValue(props.input.url)} part={props.part}>
       WebFetch {stringValue(props.input.url)}
     </InlineTool>
   )
@@ -3289,7 +3335,7 @@ function WebSearch(props: ToolProps) {
   const ctx = use()
   const provider = createMemo(() => stringValue(props.metadata.provider))
   return (
-    <InlineTool icon="â—ˆ" pending="Searching webâ€¦" complete={stringValue(props.input.query)} part={props.part}>
+    <InlineTool icon="◈" pending="Searching web…" complete={stringValue(props.input.query)} part={props.part}>
       <Show when={provider()} fallback="Web Search">
         {(value) => (
           <>
@@ -3330,18 +3376,18 @@ function Subagent(props: ToolProps) {
 
   return (
     <InlineTool
-      icon={isRunning() ? "â”‚" : continuation() ? "â†³" : props.part.state.status === "completed" ? "âœ“" : "â”‚"}
+      icon={isRunning() ? "│" : continuation() ? "↳" : props.part.state.status === "completed" ? "✓" : "│"}
       spinner={isRunning()}
       running={isRunning()}
       complete={description()}
-      pending="Delegatingâ€¦"
+      pending="Delegating…"
       part={props.part}
       onClick={() => {
         const id = sessionID()
         if (id) navigate({ type: "session", sessionID: id })
       }}
     >
-      {`${continuation() ? "Continue subagent" : `${Locale.titlecase(stringValue(props.input.agent) ?? stringValue(props.input.subagent_type) ?? "General")} Subagent`} â€” ${description() ?? "Subagent"}${model() ? ` Â· ${model()}` : ""}`}
+      {`${continuation() ? "Continue subagent" : `${Locale.titlecase(stringValue(props.input.agent) ?? stringValue(props.input.subagent_type) ?? "General")} Subagent`} — ${description() ?? "Subagent"}${model() ? ` · ${model()}` : ""}`}
     </InlineTool>
   )
 }
@@ -3387,7 +3433,7 @@ function ExecuteCallView(props: { call: Accessor<ExecuteCall> }) {
     >
       <box flexDirection="row">
         <box width={INLINE_TOOL_ICON_WIDTH} flexShrink={0}>
-          <text fg={color()}>{props.call().status === "error" ? "âœ—" : "â€º"}</text>
+          <text fg={color()}>{props.call().status === "error" ? "✗" : "›"}</text>
         </box>
         <text flexGrow={1} wrapMode="none" truncate fg={color()}>
           {expanded() ? props.call().tool : executeCallSummary(props.call())}
@@ -3435,7 +3481,7 @@ function Execute(props: ToolProps) {
   return (
     <>
       <InlineTool
-        icon={hasRuntimeError() ? "âœ—" : props.part.state.status === "completed" ? "âœ“" : "â”‚"}
+        icon={hasRuntimeError() ? "✗" : props.part.state.status === "completed" ? "✓" : "│"}
         color={hasRuntimeError() ? theme.text.feedback.error.base : undefined}
         spinner={isLoading()}
         pending="execute"
@@ -3452,7 +3498,7 @@ function Execute(props: ToolProps) {
           <For each={outputPreview().split("\n")}>
             {(line, index) => (
               <text fg={theme.text.feedback.error.base}>
-                {index() === 0 ? "â†³ " : "  "}
+                {index() === 0 ? "↳ " : "  "}
                 {line}
               </text>
             )}
@@ -3489,7 +3535,7 @@ function Edit(props: ToolProps) {
     <Switch>
       <Match when={file()}>
         {(item) => (
-          <BlockTool path={{ label: "â† Edit", value: pathFormatter.format(path()) }} part={props.part}>
+          <BlockTool path={{ label: "← Edit", value: pathFormatter.format(path()) }} part={props.part}>
             <box paddingLeft={1} paddingRight={1}>
               <PatchDiff
                 diff={item().patch}
@@ -3520,10 +3566,10 @@ function Edit(props: ToolProps) {
         <BlockTool
           path={
             stringValue(props.input.path)
-              ? { label: "â† Edit", value: pathFormatter.format(stringValue(props.input.path)) }
+              ? { label: "← Edit", value: pathFormatter.format(stringValue(props.input.path)) }
               : undefined
           }
-          title={stringValue(props.input.path) ? undefined : "# Preparing editâ€¦"}
+          title={stringValue(props.input.path) ? undefined : "# Preparing edit…"}
           part={props.part}
           spinner={props.part.state.status === "streaming"}
         />
@@ -3563,7 +3609,7 @@ function ApplyPatch(props: ToolProps) {
             {(file) => (
               <BlockTool
                 path={{
-                  label: file.type === "add" ? "# Created" : file.type === "delete" ? "# Deleted" : "â† Patched",
+                  label: file.type === "add" ? "# Created" : file.type === "delete" ? "# Deleted" : "← Patched",
                   value: pathFormatter.format(file.resource),
                 }}
                 part={props.part}
@@ -3615,8 +3661,8 @@ function TodoWrite(props: ToolProps) {
       </Match>
       <Match when={true}>
         <InlineTool
-          icon="âš™"
-          pending="Updating todosâ€¦"
+          icon="⚙"
+          pending="Updating todos…"
           complete={props.part.state.status === "completed" || props.part.state.status === "error"}
           part={props.part}
         >
@@ -3655,7 +3701,7 @@ function Question(props: ToolProps) {
         </BlockTool>
       </Match>
       <Match when={true}>
-        <InlineTool icon="â†’" pending="Asking questionsâ€¦" complete={count()} part={props.part}>
+        <InlineTool icon="→" pending="Asking questions…" complete={count()} part={props.part}>
           Asked {count()} question{count() !== 1 ? "s" : ""}
         </InlineTool>
       </Match>
@@ -3666,7 +3712,7 @@ function Question(props: ToolProps) {
 function Skill(props: ToolProps) {
   const name = createMemo(() => stringValue(props.metadata.name) ?? stringValue(props.input.id))
   return (
-    <InlineTool icon="â†’" pending="Loading skillâ€¦" complete={name()} part={props.part}>
+    <InlineTool icon="→" pending="Loading skill…" complete={name()} part={props.part}>
       Skill "{name()}"
     </InlineTool>
   )
@@ -3759,7 +3805,7 @@ function PatchedFiles(props: { files: ReturnType<typeof parseScriptChanges>; par
         {(file) => (
           <BlockTool
             path={{
-              label: file().type === "add" ? "# Created" : file().type === "delete" ? "# Deleted" : "â† Patched",
+              label: file().type === "add" ? "# Created" : file().type === "delete" ? "# Deleted" : "← Patched",
               value: pathFormatter.format(file().relativePath),
             }}
             part={props.part}

@@ -4,7 +4,7 @@
 // from the terminal palette, writes the entry splash to scrollback, and
 // constructs the RunFooter. Returns a Lifecycle handle whose close() writes
 // the exit splash and tears everything down in the right order:
-// footer.close â†’ footer.destroy â†’ renderer shutdown.
+// footer.close → footer.destroy → renderer shutdown.
 //
 // Also wires SIGINT so Ctrl-c clears a live prompt draft first, then falls
 // back to the usual two-press exit sequence through RunFooter.requestExit().

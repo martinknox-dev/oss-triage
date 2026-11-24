@@ -24,6 +24,8 @@ const toolDisplays = new Set([
   "glob",
   "read",
   "grep",
+  "git_inspect",
+  "forge_inspect",
   "webfetch",
   "websearch",
   "write",
