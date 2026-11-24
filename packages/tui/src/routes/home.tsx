@@ -98,7 +98,7 @@ export function Home() {
           <Logo />
         </box>
         <box height={1} flexShrink={0} />
-        <text fg={theme.textMuted.base}>Autonomous Open-Source Contribution & Triage Console</text>
+        <text fg={theme.text.muted}>Autonomous Open-Source Contribution & Triage Console</text>
         <box width="100%" maxWidth={75} zIndex={1000} paddingTop={1} flexShrink={0} position="relative">
           <Prompt ref={bind} placeholders={placeholder} disabled={forms().length > 0} />
         </box>
@@ -175,5 +175,6 @@ function UpdateNotification(props: { width: number }) {
     </Show>
   )
 }
+
 
 
