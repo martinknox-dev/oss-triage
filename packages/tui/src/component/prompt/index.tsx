@@ -8,6 +8,7 @@
   measureEditText,
   stripAnsiSequences,
   type KeyEvent,
+  TextAttributes,
 } from "@opentui/core"
 import { createEffect, createMemo, onMount, createSignal, onCleanup, on, Show, Switch, Match, For } from "solid-js"
 import path from "path"
@@ -1623,7 +1624,7 @@ export function Prompt(props: PromptProps) {
         return `Run command... "${shell()[store.placeholder % shell().length]}"`
       }
       if (!list().length) return undefined
-      return `Triage prompt... "${list()[store.placeholder % list().length]}"`
+      return list()[store.placeholder % list().length]
     })()
     if (!value) return undefined
     const width = dimensions().width < 44 ? dimensions().width - 5 : Math.min(75, dimensions().width - 4) - 5
@@ -1768,9 +1769,13 @@ export function Prompt(props: PromptProps) {
                 </Show>
               </box>
             </Show>
-            <textarea
-              width="100%"
-              placeholder={placeholderText()}
+            <box flexDirection="row" alignItems="flex-start" gap={1} width="100%">
+              <text fg="#38bdf8" attributes={TextAttributes.BOLD}>
+                triage &gt;
+              </text>
+              <textarea
+                width="100%"
+                placeholder={placeholderText()}
               placeholderColor={theme.text.muted}
               textColor={muted() ? theme.text.muted : theme.text.base}
               focusedTextColor={muted() ? theme.text.muted : theme.text.base}
@@ -1860,7 +1865,8 @@ export function Prompt(props: PromptProps) {
               focusedBackgroundColor="transparent"
               cursorColor={disabled() ? theme.background.raised.base : theme.text.base}
               syntaxStyle={syntax()}
-            />
+              />
+            </box>
             <box flexDirection="row" flexShrink={0} paddingTop={1} gap={1} justifyContent="space-between">
               <PromptMetadataRow
                 mode={store.mode}

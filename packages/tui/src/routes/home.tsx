@@ -1,5 +1,5 @@
 ﻿import { Prompt, type PromptRef } from "../component/prompt"
-import { createEffect, createMemo, createSignal, For, onMount, Show, untrack } from "solid-js"
+import { createEffect, createMemo, createSignal, onMount, Show, untrack } from "solid-js"
 import { useArgs } from "../context/args"
 import { useRouteData } from "../context/route"
 import { usePromptRef } from "../context/prompt"
@@ -11,7 +11,7 @@ import { FormPrompt } from "./session/form"
 import { Slot } from "../plugin/render"
 import { useTerminalDimensions } from "@opentui/solid"
 import { useTheme } from "../context/theme"
-import { TextAttributes } from "@opentui/core"
+import { PreFlightReadinessCard } from "../component/readiness-card"
 
 let once = false
 const placeholder = {
@@ -28,7 +28,6 @@ export function Home() {
   const route = useRouteData("home")
   const promptRef = usePromptRef()
   const [ref, setRef] = createSignal<PromptRef | undefined>()
-  const [hoverCard, setHoverCard] = createSignal<number | null>(null)
   const args = useArgs()
   const local = useLocal()
   const editor = useEditorContext()
@@ -38,41 +37,9 @@ export function Home() {
   const theme = useTheme()
 
   const currentLocation = () => route.location ?? data.location.default()
-  const workspaceDir = createMemo(() => currentLocation()?.directory ?? "")
-  const branchName = createMemo(() => {
-    const loc = currentLocation()
-    return loc ? data.location.vcs.info(loc)?.branch.current : undefined
-  })
   const forms = createMemo(() => data.session.form.list("global", currentLocation()) ?? [])
   let sent = false
 
-  const cards = [
-    {
-      num: "1",
-      title: "PRIOR-ART & DUPLICATE RADAR",
-      desc: "Check if an issue, bug, or feature already exists in open/closed issues or discussions.",
-      actionText: "Check duplicate issue: ",
-    },
-    {
-      num: "2",
-      title: "AVAILABLE TASK & CLAIM INSPECTOR",
-      desc: "Find open unassigned issues and inspect discussion comments for informal WIP claims.",
-      actionText: "Find unassigned issues with no active claims",
-    },
-    {
-      num: "3",
-      title: "LOCAL DIFF & COLLISION AUDIT",
-      desc: "Compare local changes against recent open PRs to catch overlapping file modifications.",
-      actionText: "Check current branch diff against open pull requests",
-    },
-  ]
-
-  const selectCard = (card: (typeof cards)[0]) => {
-    const composer = ref()
-    if (!composer) return
-    composer.set({ text: card.actionText, files: [], agents: [], pasted: [] })
-    composer.focus()
-  }
 
   // Track only the route location and (when absent) the default location; location.set
   // reads other signals internally and tracking them would re-assert the route location
@@ -125,79 +92,14 @@ export function Home() {
         paddingTop={dimensions().height < 24 ? 0 : 1}
         paddingBottom={dimensions().height < 24 ? 0 : 1}
       >
-        {/* Workspace Telemetry Header */}
-        <box
-          width="100%"
-          maxWidth={82}
-          border={["top", "bottom", "left", "right"]}
-          borderColor={theme.border.base}
-          paddingLeft={2}
-          paddingRight={2}
-          paddingTop={0}
-          paddingBottom={0}
-          flexDirection="column"
-          backgroundColor={theme.background.raised.base}
-          flexShrink={0}
-        >
-          <box flexDirection="row" justifyContent="space-between" width="100%">
-            <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
-              OSS TRIAGE CONSOLE
-            </text>
-            <text fg={theme.text.muted}>
-              READ-ONLY AUDIT
-            </text>
-          </box>
-          <box flexDirection="row" gap={1} width="100%">
-            <text fg={theme.text.muted}>Workspace:</text>
-            <text fg={theme.text.base} wrapMode="none" truncate={true}>
-              {workspaceDir()}
-            </text>
-            <Show when={branchName()}>
-              {(branch) => <text fg={theme.text.muted}>[git: {branch()}]</text>}
-            </Show>
-          </box>
-        </box>
-
-        {/* Action Cards (Hidden if terminal height < 20 to avoid scroll overflow) */}
-        <Show when={dimensions().height >= 20}>
-          <box
-            width="100%"
-            maxWidth={82}
-            flexDirection="column"
-            gap={dimensions().height < 28 ? 0 : 1}
-            marginTop={1}
-            marginBottom={1}
-            flexShrink={0}
-          >
-            <For each={cards}>
-              {(card, index) => {
-                const isHovered = () => hoverCard() === index()
-                return (
-                  <box
-                    width="100%"
-                    border={["left"]}
-                    borderColor={isHovered() ? theme.hue.interactive[400] : theme.border.base}
-                    backgroundColor={isHovered() ? theme.background.raised.high : theme.background.raised.base}
-                    paddingLeft={2}
-                    paddingRight={2}
-                    paddingTop={0}
-                    paddingBottom={0}
-                    onMouseOver={() => setHoverCard(index())}
-                    onMouseOut={() => setHoverCard(null)}
-                    onMouseUp={() => selectCard(card)}
-                  >
-                    <text fg={theme.text.base} attributes={TextAttributes.BOLD}>
-                      [{card.num}] {card.title}
-                    </text>
-                    <text fg={theme.text.muted}>
-                      {card.desc}
-                    </text>
-                  </box>
-                )
-              }}
-            </For>
-          </box>
-        </Show>
+        <PreFlightReadinessCard
+          onSelectAction={(actionCmd) => {
+            const composer = ref()
+            if (!composer) return
+            composer.set({ text: actionCmd, files: [], agents: [], pasted: [] })
+            composer.focus()
+          }}
+        />
 
         {/* Prompt Input Deck */}
         <box width="100%" maxWidth={82} zIndex={1000} flexShrink={0} position="relative" marginTop={dimensions().height < 20 ? 1 : 0}>

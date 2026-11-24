@@ -50,58 +50,64 @@ export function ReasoningPart(props: {
 }) {
   const theme = useTheme()
   const ctx = use()
-  // Collapsed by default in hide mode: a single line throughout, so the
-  // layout never shifts. Click to open the full markdown block, click to close.
   const [expanded, setExpanded] = createSignal(false)
 
   const content = createMemo(() => reasoningContent(props.part))
   const isDone = createMemo(
     () => props.part.time?.completed !== undefined || props.message.time.completed !== undefined,
   )
-  const inMinimal = createMemo(() => ctx.thinkingMode() === "hide")
+  const isDebug = createMemo(() => ctx.thinkingMode() === "show" || (ctx.config as any).debug?.reasoning === true)
   const duration = createMemo(() => {
     const end = props.part.time?.completed ?? props.message.time.completed
     const start = props.part.time?.created ?? props.message.time.created
     return end === undefined ? 0 : Math.max(0, end - start)
   })
   const summary = createMemo(() => reasoningSummary(content()))
-  const toggle = () => {
-    if (!inMinimal()) return
-    setExpanded((prev) => !prev)
-  }
+  const toggle = () => setExpanded((prev) => !prev)
 
   return (
     <Show when={content()}>
-      <box paddingLeft={3} flexDirection="column" flexShrink={0}>
-        <box
-          border={!inMinimal() || expanded() ? ["left"] : undefined}
-          customBorderChars={SplitBorder.customBorderChars}
-          borderColor={theme.decrease(theme.background.base)}
-          paddingLeft={!inMinimal() || expanded() ? 1 : 0}
-        >
-          <box onMouseUp={toggle}>
-            <ReasoningHeader
-              toggleable={inMinimal()}
-              open={!inMinimal() || expanded()}
-              done={isDone()}
-              title={inMinimal() && !expanded() ? summary().title : null}
-              duration={isDone() ? Locale.duration(duration()) : undefined}
-            />
+      <Switch>
+        <Match when={!isDone()}>
+          <box paddingLeft={3} flexDirection="row" gap={1}>
+            <Spinner color={theme.text.feedback.info.base}>
+              Scanning upstream issues, file collisions, and comment claims...
+            </Spinner>
           </box>
-        </box>
-        <Show when={!inMinimal() || expanded()}>
-          <box marginTop={1}>
+        </Match>
+        <Match when={isDebug()}>
+          <box paddingLeft={3} flexDirection="column" flexShrink={0}>
             <box
-              border={["left"]}
+              border={expanded() ? ["left"] : undefined}
               customBorderChars={SplitBorder.customBorderChars}
               borderColor={theme.decrease(theme.background.base)}
-              paddingLeft={inMinimal() ? 3 : 1}
+              paddingLeft={expanded() ? 1 : 0}
             >
-              <ReasoningBody content={content()} streaming={!isDone()} sourceStreaming={true} />
+              <box onMouseUp={toggle}>
+                <ReasoningHeader
+                  toggleable={true}
+                  open={expanded()}
+                  done={isDone()}
+                  title={!expanded() ? summary().title : null}
+                  duration={isDone() ? Locale.duration(duration()) : undefined}
+                />
+              </box>
             </box>
+            <Show when={expanded()}>
+              <box marginTop={1}>
+                <box
+                  border={["left"]}
+                  customBorderChars={SplitBorder.customBorderChars}
+                  borderColor={theme.decrease(theme.background.base)}
+                  paddingLeft={3}
+                >
+                  <ReasoningBody content={content()} streaming={!isDone()} sourceStreaming={true} />
+                </box>
+              </box>
+            </Show>
           </box>
-        </Show>
-      </box>
+        </Match>
+      </Switch>
     </Show>
   )
 }
@@ -208,21 +214,82 @@ export function TextPart(props: {
   const theme = useTheme()
   const { currentSyntax: syntax } = useThemes()
   const plugins = usePlugin()
+
+  const verdict = createMemo(() => {
+    const text = props.part.text
+    if (text.includes("VERDICT: GO")) {
+      return {
+        badge: "[PASS] VERDICT: GO",
+        borderColor: "#10b981",
+        bgColor: "#0f2d1e",
+        textColor: "#34d399",
+        summary: "PRE-FLIGHT PASSED | ZERO CLAIMS OR FILE COLLISIONS DETECTED",
+      }
+    }
+    if (text.includes("VERDICT: CAUTION")) {
+      return {
+        badge: "[CAUTION] VERDICT: CAUTION",
+        borderColor: "#f59e0b",
+        bgColor: "#2d240f",
+        textColor: "#fbbf24",
+        summary: "PROCEED WITH CARE | REVIEW STALE CLAIMS OR NON-CRITICAL CONVENTIONS",
+      }
+    }
+    if (text.includes("VERDICT: STOP")) {
+      return {
+        badge: "[STOP] VERDICT: STOP",
+        borderColor: "#ef4444",
+        bgColor: "#2d0f14",
+        textColor: "#f87171",
+        summary: "PRE-FLIGHT BLOCKED | ACTIVE CLAIM OR DIRECT FILE COLLISION DETECTED",
+      }
+    }
+    return undefined
+  })
+
   return (
     <Show when={props.part.text.trim()}>
-      <box paddingLeft={3} flexShrink={0}>
-        {/* Configure custom nodes before parsing; apply content before streaming so completion keeps the final tokens. */}
-        <markdown
-          ref={useSessionLinks()}
-          syntaxStyle={syntax()}
-          renderBlock={plugins.markdown()}
-          content={props.part.text.trim()}
-          streaming={props.message.time.completed === undefined}
-          tableOptions={{ style: "grid", cellPaddingX: 1 }}
-          conceal={ctx.markdownMode() === "rendered"}
-          fg={theme.markdown.text}
-          bg={theme.background.base}
-        />
+      <box paddingLeft={1} paddingRight={1} flexShrink={0} flexDirection="column" gap={1}>
+        <Show when={verdict()}>
+          {(v) => (
+            <box
+              width="100%"
+              backgroundColor={v().bgColor}
+              border={["top", "bottom", "left", "right"]}
+              borderColor={v().borderColor}
+              paddingLeft={2}
+              paddingRight={2}
+              paddingTop={0}
+              paddingBottom={0}
+              flexDirection="column"
+            >
+              <box flexDirection="row" justifyContent="space-between" width="100%">
+                <text fg={v().textColor} attributes={TextAttributes.BOLD}>
+                  {v().badge}
+                </text>
+                <text fg="#94a3b8" attributes={TextAttributes.BOLD}>
+                  PRE-FLIGHT AUDIT VERDICT
+                </text>
+              </box>
+              <text fg="#f1f5f9" attributes={TextAttributes.BOLD}>
+                {v().summary}
+              </text>
+            </box>
+          )}
+        </Show>
+        <box paddingLeft={2}>
+          <markdown
+            ref={useSessionLinks()}
+            syntaxStyle={syntax()}
+            renderBlock={plugins.markdown()}
+            content={props.part.text.trim()}
+            streaming={props.message.time.completed === undefined}
+            tableOptions={{ style: "grid", cellPaddingX: 1 }}
+            conceal={ctx.markdownMode() === "rendered"}
+            fg={theme.markdown.text}
+            bg={theme.background.base}
+          />
+        </box>
       </box>
     </Show>
   )

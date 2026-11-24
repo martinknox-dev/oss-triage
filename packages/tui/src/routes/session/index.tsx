@@ -35,6 +35,7 @@ import {
 import { Prompt, type PromptRef } from "../../component/prompt"
 import { TelemetryHeaderBar } from "../../component/telemetry-header"
 import { AuditChecklistSidebar, AuditChecklistStrip } from "./audit-checklist"
+import { PreFlightReadinessCard } from "../../component/readiness-card"
 import {
   mediaHashFromUri,
   type PromptAttachment,
@@ -1562,6 +1563,17 @@ export function Session(props: {
                   updateAwayFromBottom()
                 }}
               >
+                <Show when={visibleRows().length === 0 && messages().length === 0}>
+                  <PreFlightReadinessCard
+                    onSelectAction={(actionCmd) => {
+                      const prompt = promptRef.current
+                      if (prompt) {
+                        prompt.set({ text: actionCmd, files: [], agents: [], pasted: [] })
+                        prompt.focus()
+                      }
+                    }}
+                  />
+                </Show>
                 <For each={visibleRows()}>
                   {(row, index) => (
                     <SessionRowView
@@ -1659,6 +1671,14 @@ export function Session(props: {
                   <Prompt
                     visible={true}
                     ref={bind}
+                    placeholders={{
+                      normal: [
+                        "/triage",
+                        "/check #142",
+                        "Check current branch diff against open pull requests",
+                        "What are the contribution and commit conventions?",
+                      ],
+                    }}
                     muted={props.promptMuted}
                     onSubmit={() => {
                       if (config.session?.submit_scroll !== "keep") toBottom()
@@ -2037,7 +2057,6 @@ function SessionPartView(props: {
 
 function AssistantFooter(props: { message: SessionMessageAssistant }) {
   const ctx = use()
-  const config = useConfig()
   const data = useData()
   const theme = useTheme()
   const model = createMemo(
@@ -2050,7 +2069,6 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
   const messages = createMemo(() => data.session.message.list(ctx.sessionID))
   const turn = () => ({ index: ctx.messageIndex(props.message.id), legacy: ctx.legacyTurns() })
   const duration = createMemo(() => SessionTurn.duration(messages(), props.message, turn()))
-  const tokensPerSecond = createMemo(() => SessionTurn.tokensPerSecond(messages(), props.message, turn()))
   const interrupted = createMemo(() => props.message.error?.message === "Step interrupted")
   const freeLimit = createMemo(() => props.message.error?.type === "provider.free-limit")
   const limitNotice = useLimitNotice(() => props.message)
@@ -2072,20 +2090,26 @@ function AssistantFooter(props: { message: SessionMessageAssistant }) {
       </Show>
       <AssistantRetry retry={props.message.retry} />
       <box paddingLeft={3} marginTop={props.message.retry || (props.message.error && !interrupted()) ? 1 : 0}>
-        <text>
-          <Show when={ctx.terminal.width >= 28}>
-            <span style={{ fg: theme.text.muted }}>{model()}</span>
+        <box flexDirection="row" gap={1} alignItems="center">
+          <text fg="#38bdf8" attributes={TextAttributes.BOLD}>
+            oss-triage
+          </text>
+          <text fg="#94a3b8">|</text>
+          <text fg="#10b981" attributes={TextAttributes.BOLD}>
+            [STRICT READ-ONLY]
+          </text>
+          <text fg="#94a3b8">|</text>
+          <text fg={theme.text.muted}>
+            Engine: {model()}
+          </text>
+          <Show when={duration()}>
+            <text fg={theme.text.muted}>({Locale.duration(duration())})</text>
           </Show>
-          <Show when={duration() && (ctx.terminal.width < 28 || ctx.terminal.width >= 36)}>
-            <span style={{ fg: theme.text.muted }}> · {Locale.duration(duration())}</span>
-          </Show>
-          <Show when={config.data.session.tps && tokensPerSecond()}>
-            {(value) => <span style={{ fg: theme.text.muted }}> · {value().toFixed(1)} tok/s</span>}
-          </Show>
-          <Show when={interrupted()}>
-            <span style={{ fg: theme.text.muted }}> · interrupted</span>
-          </Show>
-        </text>
+          <text fg="#94a3b8">|</text>
+          <text fg="#38bdf8">/triage</text>
+          <text fg="#38bdf8">/check</text>
+          <text fg="#38bdf8">/help</text>
+        </box>
       </box>
     </>
   )
@@ -2383,8 +2407,6 @@ function ShellMessage(props: { message: Extract<SessionMessageInfo, { type: "she
 function UserMessage(props: { message: SessionMessageUser }) {
   const ctx = use()
   const newDesigns = useNewDesigns()
-  const data = useData()
-  const local = useLocal()
   // Opted-in reads leave stored files as `media:` refs, a PromptAttachment variant the generated message type omits.
   const files = createMemo(() => deduplicateVisibleImages<PromptAttachment>(props.message.files ?? []))
   const skills = createMemo(() => props.message.skills ?? [])
@@ -2399,7 +2421,6 @@ function UserMessage(props: { message: SessionMessageUser }) {
   const theme = useTheme()
   const mode = themes.mode
   const [hover, setHover] = createSignal(false)
-  const color = createMemo(() => local.agent.color(data.session.get(ctx.sessionID)?.agent ?? "build"))
   const delivery = createMemo(() => ctx.pendingDelivery(props.message.id))
   const dialog = useDialog()
   const renderer = useRenderer()
@@ -2412,9 +2433,10 @@ function UserMessage(props: { message: SessionMessageUser }) {
     <Show when={props.message.text.trim() || files().length || skills().length}>
       <box
         border={["left"]}
-        borderColor={delivery() ? theme.border.base : color()}
         customBorderChars={SplitBorder.customBorderChars}
-        backgroundColor={theme.background.raised.base}
+        backgroundColor="#162032"
+        borderColor="#38bdf8"
+        width="100%"
       >
         <SessionImages images={images()} paddingLeft={2} />
         <box
@@ -2453,7 +2475,14 @@ function UserMessage(props: { message: SessionMessageUser }) {
           backgroundColor={hover() ? theme.decrease(theme.background.raised.base) : theme.background.raised.base}
           flexShrink={0}
         >
-          <text fg={theme.text.base}>{props.message.text}</text>
+          <box flexDirection="row" gap={1} alignItems="center">
+            <text fg="#38bdf8" attributes={TextAttributes.BOLD}>
+              [&gt;] AUDIT QUERY:
+            </text>
+            <text fg="#f1f5f9" attributes={TextAttributes.BOLD}>
+              {props.message.text.trim()}
+            </text>
+          </box>
           <Show when={skills().length}>
             <box flexDirection="row" paddingTop={1} gap={1} flexWrap="wrap">
               <For each={skills()}>
@@ -2586,7 +2615,7 @@ function AssistantRetry(props: { retry: SessionMessageAssistant["retry"] }) {
       {(retry) => (
         <box paddingLeft={3}>
           <text fg={theme.text.feedback.warning.base}>
-            ⚠️ {seconds() > 0 ? `Retrying in ${seconds()}s` : "Retry due"} · attempt {retry().attempt} ·{" "}
+            [!] {seconds() > 0 ? `Retrying in ${seconds()}s` : "Retry due"} | attempt {retry().attempt} |{" "}
             {retry().error.message}
           </text>
         </box>
@@ -2779,7 +2808,7 @@ function GenericTool(props: ToolProps) {
   return (
     <>
       <InlineTool
-        icon={props.part.state.status === "error" ? "✗" : "✓"}
+        icon={props.part.state.status === "error" ? "[X]" : "[OK]"}
         complete={props.part.state.status === "completed"}
         pending={props.tool}
         spinner={loading()}
@@ -3240,42 +3269,77 @@ function Write(props: ToolProps) {
 }
 
 function GitInspect(props: ToolProps) {
-  const pathFormatter = usePathFormatter()
   const isRunning = createMemo(() => props.part.state.status === "running")
-  const sub = createMemo(() => stringValue(props.input.subcommand))
-  const workdir = createMemo(() => stringValue(props.input.workdir))
+  const state = () => props.part.state as any
+  const metadata = () => (state().status === "completed" ? state().metadata : {}) ?? {}
+
+  const summary = createMemo(() => {
+    if (isRunning()) return "Inspecting local repository, diff & conventions..."
+    const meta = metadata()
+    const target = meta.upstream?.repo ?? meta.remote?.repo ?? "local"
+    const branch = meta.branch ?? "HEAD"
+    const files = meta.changed_files?.length ?? meta.files?.length ?? 0
+    return `upstream: ${target} | branch: ${branch} | ${files} changed files`
+  })
 
   return (
-    <InlineTool
-      icon="◈"
-      pending="Inspecting local git…"
-      complete={props.part.state.status === "completed"}
-      spinner={isRunning()}
-      part={props.part}
+    <box
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor="#111827"
+      border={["left"]}
+      borderColor="#38bdf8"
+      marginTop={0}
+      marginBottom={0}
     >
-      git_inspect {sub() ? sub() : "snapshot"}
-      <Show when={workdir()}> in {pathFormatter.format(workdir()!)}</Show>
-    </InlineTool>
+      <box flexDirection="row" gap={1}>
+        <text fg="#38bdf8" attributes={TextAttributes.BOLD}>
+          [git_inspect]
+        </text>
+        <text fg="#94a3b8">-&gt;</text>
+        <text fg="#f1f5f9">{summary()}</text>
+      </box>
+    </box>
   )
 }
 
 function ForgeInspect(props: ToolProps) {
   const isRunning = createMemo(() => props.part.state.status === "running")
-  const issue = createMemo(() => props.input.issue_id ?? props.input.issue_iid)
-  const query = createMemo(() => stringValue(props.input.query))
+  const state = () => props.part.state as any
+  const metadata = () => (state().status === "completed" ? state().metadata : {}) ?? {}
+
+  const summary = createMemo(() => {
+    if (isRunning()) return "Scanning forge for issues, pull requests, and file collisions..."
+    const meta = metadata()
+    const issues = meta.open_issues_count ?? meta.issues?.length ?? 0
+    const prs = meta.matching_prs?.length ?? meta.prs?.length ?? 0
+    const collisions = meta.collisions?.length ?? meta.file_collisions?.length ?? 0
+    return `checked ${issues} open issues, ${prs} open PRs/MRs | ${collisions} file collisions`
+  })
+
+  const hasCollision = createMemo(() => {
+    const s = summary()
+    return s.includes("collisions") && !s.includes("0 file collisions")
+  })
 
   return (
-    <InlineTool
-      icon="◆"
-      pending="Querying forge API…"
-      complete={props.part.state.status === "completed"}
-      spinner={isRunning()}
-      part={props.part}
+    <box
+      paddingLeft={1}
+      paddingRight={1}
+      backgroundColor="#111827"
+      border={["left"]}
+      borderColor={hasCollision() ? "#ef4444" : "#10b981"}
+      marginTop={0}
+      marginBottom={0}
     >
-      forge_inspect
-      <Show when={issue() !== undefined}> #{String(issue())}</Show>
-      <Show when={query()}> "{query()}"</Show>
-    </InlineTool>
+      <box flexDirection="row" gap={1}>
+        <text fg="#38bdf8" attributes={TextAttributes.BOLD}>
+          [forge_inspect]
+        </text>
+        <text fg="#94a3b8">-&gt;</text>
+        <text fg="#f1f5f9">{summary()}</text>
+      </box>
+    </box>
   )
 }
 
@@ -3453,7 +3517,7 @@ function ExecuteCallView(props: { call: Accessor<ExecuteCall> }) {
     >
       <box flexDirection="row">
         <box width={INLINE_TOOL_ICON_WIDTH} flexShrink={0}>
-          <text fg={color()}>{props.call().status === "error" ? "✗" : "›"}</text>
+          <text fg={color()}>{props.call().status === "error" ? "[X]" : "&gt;"}</text>
         </box>
         <text flexGrow={1} wrapMode="none" truncate fg={color()}>
           {expanded() ? props.call().tool : executeCallSummary(props.call())}
@@ -3518,7 +3582,7 @@ function Execute(props: ToolProps) {
           <For each={outputPreview().split("\n")}>
             {(line, index) => (
               <text fg={theme.text.feedback.error.base}>
-                {index() === 0 ? "↳ " : "  "}
+                {index() === 0 ? "-> " : "  "}
                 {line}
               </text>
             )}
