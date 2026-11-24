@@ -81,6 +81,8 @@ export const Plugin = define({
           { action: "read", resource: "*", effect: "allow" },
           { action: "grep", resource: "*", effect: "allow" },
           { action: "glob", resource: "*", effect: "allow" },
+          { action: "git_inspect", resource: "*", effect: "allow" },
+          { action: "forge_inspect", resource: "*", effect: "allow" },
           { action: "webfetch", resource: "*", effect: "allow" },
           { action: "websearch", resource: "*", effect: "allow" },
           { action: "shell", resource: "*", effect: "allow" },
@@ -91,6 +93,7 @@ export const Plugin = define({
           { action: "edit", resource: "*", effect: "deny" },
           { action: "patch", resource: "*", effect: "deny" },
           { action: "subagent", resource: "*", effect: "deny" },
+          { action: "artifact", resource: "*", effect: "deny" },
         ]
       })
 

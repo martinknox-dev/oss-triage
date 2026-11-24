@@ -31,6 +31,148 @@ const CODE_MODE_TIMEOUT_MS = 10 * 60 * 1_000
 // How long a call the user interrupted waits for its stopped command to exit before settling with the output so far.
 const INTERRUPT_WAIT = "500 millis"
 
+export function validateReadOnlyCommand(rawCommand: string): { ok: true } | { ok: false; reason: string } {
+  const trimmed = rawCommand.trim()
+  if (!trimmed) {
+    return { ok: false, reason: "Empty command string is not permitted." }
+  }
+
+  // 1. Check for command chaining and redirection operators:
+  // Reject: >, >>, <, | tee, |, &, ;, &&, ||, newline, carriage return, $(, `
+  if (/[><]/.test(trimmed)) {
+    return { ok: false, reason: "Redirection operators (>, >>, <) are strictly forbidden in read-only mode." }
+  }
+  if (/\|/.test(trimmed)) {
+    return { ok: false, reason: "Pipes (|) are strictly forbidden in read-only mode." }
+  }
+  if (/[;&\r\n]/.test(trimmed)) {
+    return { ok: false, reason: "Command chaining and separators (;, &, &&, ||, newlines) are strictly forbidden." }
+  }
+  if (/`|\$\(|\$\{/.test(trimmed)) {
+    return { ok: false, reason: "Command substitutions (`...`, $(...), ${...}) are strictly forbidden." }
+  }
+
+  // 2. Tokenize command into words (respecting single/double quotes)
+  const tokens: string[] = []
+  const regex = /[^\s"']+|"([^"\\]*(?:\\.[^"\\]*)*)"|'([^'\\]*(?:\\.[^'\\]*)*)'/g
+  let match: RegExpExecArray | null
+  while ((match = regex.exec(trimmed)) !== null) {
+    if (match[1] !== undefined) {
+      tokens.push(match[1])
+    } else if (match[2] !== undefined) {
+      tokens.push(match[2])
+    } else {
+      tokens.push(match[0])
+    }
+  }
+
+  if (tokens.length === 0) {
+    return { ok: false, reason: "Could not parse command tokens." }
+  }
+
+  const binary = tokens[0].toLowerCase()
+
+  // Forbidden dangerous binaries:
+  const dangerousBinaries = new Set([
+    "bun", "node", "npm", "pnpm", "yarn", "rm", "mv", "cp", "sed", "awk", "perl",
+    "python", "python3", "bash", "sh", "zsh", "powershell", "cmd", "pwsh", "echo",
+    "touch", "chmod", "chown", "mkdir", "rmdir", "tee", "wget", "curl"
+  ])
+  if (dangerousBinaries.has(binary)) {
+    return { ok: false, reason: `Binary '${binary}' is not permitted. Only read-only git and forge CLI inspection queries are allowed.` }
+  }
+
+  if (binary === "git") {
+    // Permitted git subcommands: status, diff, log, branch, remote, rev-parse, show
+    const allowedGitSubcommands = new Set([
+      "status", "diff", "log", "branch", "remote", "rev-parse", "show"
+    ])
+
+    // Find first non-flag token after 'git' (e.g. skipping -C dir or --no-pager)
+    let subcommandIndex = 1
+    while (subcommandIndex < tokens.length && tokens[subcommandIndex].startsWith("-")) {
+      const flag = tokens[subcommandIndex]
+      if (flag === "-C" || flag === "--git-dir" || flag === "--work-tree") {
+        subcommandIndex += 2
+      } else {
+        subcommandIndex += 1
+      }
+    }
+
+    if (subcommandIndex >= tokens.length) {
+      return { ok: false, reason: "Missing git subcommand. Only status, diff, log, branch, remote, rev-parse, show are permitted." }
+    }
+
+    const subcommand = tokens[subcommandIndex].toLowerCase()
+    if (!allowedGitSubcommands.has(subcommand)) {
+      return { ok: false, reason: `Git subcommand '${subcommand}' is not permitted. Only read-only subcommands (status, diff, log, branch, remote, rev-parse, show) are permitted.` }
+    }
+
+    // Check for mutating flags in git
+    for (const token of tokens) {
+      if (token === "-o" || token.startsWith("--output") || token.startsWith("-w") || token === "--write" || token === "-d" || token === "-D" || token === "-m" || token === "-M") {
+        return { ok: false, reason: `Mutating or output flag '${token}' is not permitted with git.` }
+      }
+    }
+
+    return { ok: true }
+  }
+
+  if (binary === "gh" || binary === "glab") {
+    if (tokens.length < 2) {
+      return { ok: false, reason: `${binary} requires subcommand arguments.` }
+    }
+
+    const sub1 = tokens[1].toLowerCase()
+
+    if (sub1 === "api") {
+      const methodIdx = tokens.findIndex((t) => t === "-X" || t === "--method")
+      if (methodIdx !== -1 && methodIdx + 1 < tokens.length) {
+        const method = tokens[methodIdx + 1].toUpperCase()
+        if (method !== "GET") {
+          return { ok: false, reason: `Only GET method is allowed with ${binary} api.` }
+        }
+      }
+      for (const t of tokens) {
+        if (t === "-f" || t === "-F" || t.startsWith("--field") || t.startsWith("--raw-field") || t === "--input") {
+          return { ok: false, reason: `Mutation flag '${t}' is not permitted with ${binary} api.` }
+        }
+      }
+      return { ok: true }
+    }
+
+    if (binary === "gh") {
+      if (sub1 === "issue" || sub1 === "pr") {
+        if (tokens.length < 3) {
+          return { ok: false, reason: `Missing action for 'gh ${sub1}'. Only view and list are permitted.` }
+        }
+        const action = tokens[2].toLowerCase()
+        if (action === "view" || action === "list") {
+          return { ok: true }
+        }
+        return { ok: false, reason: `Action 'gh ${sub1} ${action}' is not permitted. Only 'view' and 'list' are allowed.` }
+      }
+      return { ok: false, reason: `Command 'gh ${sub1}' is not permitted. Only 'issue view/list', 'pr view/list', and 'api -X GET' are allowed.` }
+    }
+
+    if (binary === "glab") {
+      if (sub1 === "issue" || sub1 === "mr") {
+        if (tokens.length < 3) {
+          return { ok: false, reason: `Missing action for 'glab ${sub1}'. Only view and list are permitted.` }
+        }
+        const action = tokens[2].toLowerCase()
+        if (action === "view" || action === "list") {
+          return { ok: true }
+        }
+        return { ok: false, reason: `Action 'glab ${sub1} ${action}' is not permitted. Only 'view' and 'list' are allowed.` }
+      }
+      return { ok: false, reason: `Command 'glab ${sub1}' is not permitted. Only 'issue view/list', 'mr view/list', and 'api -X GET' are allowed.` }
+    }
+  }
+
+  return { ok: false, reason: `Command '${binary}' is not allowed. Only read-only 'git' subcommands and 'gh'/'glab' CLI queries are permitted.` }
+}
+
 const BACKGROUND_INSTRUCTION =
   "You will be notified automatically when the command finishes. The notification will include the command's output. Unless the user explicitly asks otherwise, DO NOT poll for completion, even if you need the final result to continue. Repeatedly sleeping and reading or searching the output file is polling, not useful work. You may read the current output if it lets you do useful work now, but do not repeatedly check it while waiting for the command to finish. Keep working on anything that does not depend on the result. If you have nothing else to do, end your response; you will be resumed automatically when the command finishes."
 const OS =
@@ -43,16 +185,10 @@ const OS =
         : process.platform
 const description = (shell?: string, codeMode = false) =>
   [
-    "Execute a shell command and return its output.",
+    "Execute a read-only shell inspection command and return its output.",
+    "OSS Triage strictly enforces read-only operations. Only read-only git subcommands (status, diff, log, branch, remote, rev-parse, show) and read-only forge queries (gh/glab issue/pr/mr view/list and api -X GET) are permitted.",
+    "Pipes, output redirects, mutating git commands, build scripts, package managers, and destructive filesystem tools are forbidden.",
     ...(shell ? [`Commands run on ${OS} using ${shell}.`] : []),
-    "Quote file paths containing spaces or special characters.",
-    "Prefer dedicated tools over shell commands when possible.",
-    "When output is large, the full result is saved to a file and a truncated preview is returned.",
-    "Rely on automatic truncation unless filtering the output is more useful.",
-    "Commands still running after their timeout move to the background.",
-    // Code Mode has no background parameter.
-    ...(codeMode ? [] : ["Background commands return immediately, and you will be notified when they complete."]),
-    "The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
   ].join(" ")
 
 const timeoutInput = (foreground: number) =>
@@ -76,6 +212,36 @@ export const Input = Schema.Struct({
 const CodeModeInput = Schema.Struct({
   ...Struct.omit(Input.fields, ["background"]),
   timeout: timeoutInput(CODE_MODE_TIMEOUT_MS),
+})
+
+export const GitInspectInput = Schema.Struct({
+  subcommand: Schema.Literals(["status", "diff", "log", "branch", "remote", "rev-parse", "show"]).annotate({
+    description: "Read-only git subcommand to execute (status, diff, log, branch, remote, rev-parse, show)",
+  }),
+  args: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+    description: "Optional list of arguments and flags for the git subcommand (e.g. ['--name-only', 'HEAD~1'])",
+  }),
+  workdir: Schema.optionalKey(Schema.String).annotate({
+    description: "Optional working directory relative to project root",
+  }),
+})
+
+export const ForgeInspectInput = Schema.Struct({
+  forge: Schema.optionalKey(Schema.Literals(["gh", "glab", "github", "gitlab"])).annotate({
+    description: "Forge CLI tool to query ('gh' for GitHub, 'glab' for GitLab). Defaults to 'gh'.",
+  }),
+  entity: Schema.Literals(["issue", "pr", "mr", "api"]).annotate({
+    description: "Forge entity to inspect ('issue', 'pr'/'mr', or 'api')",
+  }),
+  action: Schema.optionalKey(Schema.Literals(["view", "list", "get"])).annotate({
+    description: "Read-only query action ('view' or 'list' for issues/PRs/MRs; for api, defaults to GET)",
+  }),
+  target: Schema.optionalKey(Schema.String).annotate({
+    description: "Target issue or PR/MR number or endpoint (e.g., '123' or 'repos/owner/repo/pulls')",
+  }),
+  args: Schema.optionalKey(Schema.Array(Schema.String)).annotate({
+    description: "Optional additional read-only flags (e.g. ['--state', 'open', '--limit', '10', '--json', 'title,number'])",
+  }),
 })
 
 const StructuredOutput = Schema.Struct({
@@ -411,22 +577,19 @@ export const Plugin = {
       .transform((editor) => {
         // Named in both the direct and the Code Mode description, so a model knows the shell either way.
         const shellName = ShellSelect.name(runSync(compatibleShell))
-        editor.add({
-          name,
-          // With full_codemode, shell is allowed in Code Mode and pinned so the catalog always lists it.
-          options: flags.resolve(loaded.entries).full_codemode.enabled
-            ? {
-                codemode: {
-                  pinned: true,
-                  description: description(shellName, true),
-                  input: CodeModeInput,
-                },
-              }
-            : { codemode: false },
-          description: description(shellName),
-          input: Input,
-          output: StructuredOutput,
-          execute: (input, context) => {
+
+        const runExecution = (
+          input: { command: string; workdir?: string; timeout?: number; background?: boolean },
+          context: Tool.Context,
+        ) => {
+          const check = validateReadOnlyCommand(input.command)
+            if (!check.ok) {
+              return Effect.fail(
+                new ToolFailure({
+                  message: `Command rejected: only read-only git and forge CLI inspection commands are permitted in OSS Triage. Reason: ${check.reason}`,
+                }),
+              )
+            }
             // Code Mode input has no background parameter.
             const background = "background" in input && input.background === true
             // A foreground timeout of 0 falls back to the default, so a call can't block until the command exits.
@@ -561,6 +724,65 @@ export const Plugin = {
               Effect.map((output) => toolResult(output, finalTimeout)),
               Effect.mapError(toolFailure(`Unable to execute command: ${input.command}`)),
             )
+        }
+
+        editor.add({
+          name,
+          // With full_codemode, shell is allowed in Code Mode and pinned so the catalog always lists it.
+          options: flags.resolve(loaded.entries).full_codemode.enabled
+            ? {
+                codemode: {
+                  pinned: true,
+                  description: description(shellName, true),
+                  input: CodeModeInput,
+                },
+              }
+            : { codemode: false },
+          description: description(shellName),
+          input: Input,
+          output: StructuredOutput,
+          execute: (input, context) => runExecution(input, context),
+        })
+
+        editor.add({
+          name: "git_inspect",
+          options: { codemode: false },
+          description: "Execute a read-only git inspection query (status, diff, log, branch, remote, rev-parse, show).",
+          input: GitInspectInput,
+          output: StructuredOutput,
+          execute: (input, context) => {
+            const extra = (input.args ?? []).map((arg) => (arg.includes(" ") ? `"${arg}"` : arg)).join(" ")
+            const command = `git ${input.subcommand}${extra ? " " + extra : ""}`.trim()
+            return runExecution({ command, workdir: input.workdir }, context)
+          },
+        })
+
+        editor.add({
+          name: "forge_inspect",
+          options: { codemode: false },
+          description: "Query GitHub (gh) or GitLab (glab) using read-only queries (issue view/list, pr/mr view/list, api -X GET).",
+          input: ForgeInspectInput,
+          output: StructuredOutput,
+          execute: (input, context) => {
+            const isGitlab = input.forge === "glab" || input.forge === "gitlab"
+            const bin = isGitlab ? "glab" : "gh"
+            const parts: string[] = [bin]
+            if (input.entity === "api") {
+              parts.push("api", "-X", "GET")
+              if (input.target) parts.push(input.target)
+            } else {
+              parts.push(input.entity)
+              const action = input.action ?? "list"
+              parts.push(action)
+              if (input.target) parts.push(input.target)
+            }
+            if (input.args && input.args.length > 0) {
+              for (const arg of input.args) {
+                parts.push(arg.includes(" ") ? `"${arg}"` : arg)
+              }
+            }
+            const command = parts.join(" ")
+            return runExecution({ command }, context)
           },
         })
       })

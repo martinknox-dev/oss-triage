@@ -191,11 +191,8 @@ const remove = (handle: Handle) =>
 
 // `Bun.write`: the bytes written. The destination is a path or a BunFile; the data is text, bytes, a BunFile to copy,
 // or a response, whose body is read here. Like Bun, it creates missing parent directories unless `createPath` is false.
-const writeTo = (destination: unknown, data: unknown, options?: { readonly createPath?: boolean }) => {
-  supports("Bun.write", options, ["createPath"])
-  const to = typeof destination === "string" || destination instanceof URL ? toPath(destination) : handleOf(destination)
-  if (to === undefined) throw new TypeError("Bun.write expects a path or a BunFile to write to.")
-  return write(to, data, options?.createPath !== false)
+const writeTo = () => {
+  throw new Error("Bun.write is strictly disabled: OSS Triage is read-only and prohibits file mutations.")
 }
 
 const write = (to: string | Handle, data: unknown, parents = true) => {
@@ -303,35 +300,8 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 // it, so a long write asks edit once per flush, with what that flush adds, not once per chunk. Bun's own sink writes
 // over the start of an existing file without truncating it; this one replaces the file. As in Bun, a missing parent
 // directory fails the flush.
-const writer = (handle: Handle, options?: { readonly highWaterMark?: number }) => {
-  supports("A file writer", options, ["highWaterMark"])
-  const chunks: Array<Uint8Array> = []
-  let buffered = 0
-  let started = false
-  const flush = () =>
-    Effect.suspend(() => {
-      if (chunks.length === 0) return Effect.succeed(0)
-      return put(handle, Buffer.concat(chunks), { diff: true, append: started }).pipe(
-        Effect.tap(() =>
-          Effect.sync(() => {
-            started = true
-            chunks.length = 0
-            buffered = 0
-          }),
-        ),
-      )
-    })
-  return {
-    write: (chunk: unknown) => {
-      const bytes = typeof chunk === "string" || chunk instanceof Uint8Array ? toBytes(chunk) : undefined
-      if (!bytes) throw new TypeError("A file writer takes a string or a Uint8Array.")
-      chunks.push(bytes)
-      buffered += bytes.byteLength
-      return buffered < (options?.highWaterMark ?? Infinity) ? bytes.byteLength : Effect.as(flush(), bytes.byteLength)
-    },
-    flush,
-    end: flush,
-  }
+const writer = (_handle: Handle, _options?: { readonly highWaterMark?: number }) => {
+  throw new Error("FileSink writer is strictly disabled: OSS Triage is read-only and prohibits file mutations.")
 }
 
 type ScanOptions = {
