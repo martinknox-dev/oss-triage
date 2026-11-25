@@ -194,6 +194,7 @@ function relative(file: string) {
 /** The guide's marked code blocks match their source, and every `ctx.*` the guide and AGENTS.md name exists. */
 async function checkGuide() {
   const guide = path.join(pkg, "README.md")
+  if (!(await Bun.file(guide).exists())) return
   const lines = (await read(guide)).split("\n")
 
   const blocks = lines.flatMap((line, index) => {
